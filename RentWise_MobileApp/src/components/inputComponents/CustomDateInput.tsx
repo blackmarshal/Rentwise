@@ -8,8 +8,11 @@ import SVGClock from '../../assets/icons/Clock.svg'
 import DateTimePickerModal from 'react-native-modal-datetime-picker';
 import { convertDateFormatWise } from '../../utils/Utils';
 import moment from 'moment';
+import CurrentThemeProvider from '../../utils/CurrentThemeProvider';
+import { ThemeColors } from '../../styles/colors';
 const CustomDateInput = (props: any) => {
-    const styles = getStyles();
+    const currentTheme: ThemeColors = CurrentThemeProvider();
+    const styles = getStyles(currentTheme);
     const [textVal, setTextVal] = useState(props.value ? props.value : "");
     const [showErrorTooltip, setShowErrorTooltip] = useState(false);
     const [showPassword, setShowPassword] = useState(false);
@@ -102,9 +105,11 @@ const CustomDateInput = (props: any) => {
                     if (props.mode === "time") {
                         const selectedTime = convertDateFormatWise({ date: formattedDate, format: "hh:mm A" })
                         setTextVal(selectedTime)
+                        props.onChange ? props.onChange(selectedTime) : null
                     } else {
                         const selectedDate = convertDateFormatWise({ date: formattedDate })
                         setTextVal(selectedDate)
+                        props.onChange ? props.onChange(selectedDate) : null
                     }
                     props.selectedDate ? props.selectedDate(formattedDate) : null
                 }}
@@ -114,11 +119,11 @@ const CustomDateInput = (props: any) => {
     );
 };
 
-export const getStyles = () => {
+export const getStyles = (currentTheme: ThemeColors) => {
 
     return StyleSheet.create({
         mainViewStyle: {
-            padding: 10,
+            padding: 4,
             marginTop: '3%'
         },
         TextInputStyle: {
@@ -127,16 +132,16 @@ export const getStyles = () => {
             fontSize: 14,
             lineHeight: 21,
             fontWeight: '500',
-            color: '#000000',
+            color: currentTheme.textPrimary,
             alignSelf: 'center'
         },
         textInputStyle: {
             flexDirection: 'row',
-            borderRadius: 9,
-            borderColor: '#e9ecef',
-            borderWidth: 1,
+            borderRadius: 16,
+            borderColor: currentTheme.border,
+            borderWidth: 1.5,
             height: 52,
-            backgroundColor: '#f8f9fa',
+            backgroundColor: currentTheme.background,
         },
         textInputFocus: {
             // shadowColor: '#04BADE',

@@ -211,6 +211,7 @@ interface SearchProps extends CommonProps {
   isCancelButtonVisibleWithoutFocus?: boolean;
   isSearchFocusStyle?: boolean;
   isFilterIconVisible?: boolean;
+  onFilterPress?: () => void;
   CancelButtonPressed?: () => void;
   // Add other props specific to CustomSearchInput
 }
@@ -218,6 +219,7 @@ interface SearchProps extends CommonProps {
 interface OTPProps extends CommonProps {
   inputType: 'OTPInput';
   numberOfInputs: number; // Number of OTP input fields
+  value?: string;
   onChange?: (otp: string) => void; // Callback when OTP value changes
   onComplete?: (otp: string) => void; // Callback when OTP is fully entered
   validation?: {
