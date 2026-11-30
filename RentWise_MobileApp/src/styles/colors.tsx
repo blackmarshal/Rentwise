@@ -19,10 +19,16 @@ export interface ThemeColors {
     white: string;
     transparent: string;
 
+    primarySoft: string;
+    successSoft: string;
+    warningSoft: string;
+    errorSoft: string;
+    overlay: string;
+
     dark: boolean;
 }
 
-export const lightTheme = {
+export const lightTheme: ThemeColors = {
     primary: "#2F80FF",
     secondary: "#37D6FF",
     accent: "#7CFF6B",
@@ -41,10 +47,17 @@ export const lightTheme = {
     disabled: "#CBD5E1",
     white: "#fff",
     transparent: "transparent",
-    dark: false
+
+    primarySoft: "rgba(47, 128, 255, 0.10)",
+    successSoft: "rgba(34, 197, 94, 0.12)",
+    warningSoft: "rgba(245, 158, 11, 0.14)",
+    errorSoft: "rgba(220, 38, 38, 0.10)",
+    overlay: "rgba(15, 23, 42, 0.52)",
+
+    dark: false,
 };
 
-export const darkTheme = {
+export const darkTheme: ThemeColors = {
     primary: "#3B82F6",
     secondary: "#22D3EE",
     accent: "#86EFAC",
@@ -63,5 +76,12 @@ export const darkTheme = {
     disabled: "#334155",
     white: "#fff",
     transparent: "transparent",
-    dark: true
+
+    primarySoft: "rgba(59, 130, 246, 0.16)",
+    successSoft: "rgba(34, 197, 94, 0.16)",
+    warningSoft: "rgba(251, 191, 36, 0.16)",
+    errorSoft: "rgba(239, 68, 68, 0.16)",
+    overlay: "rgba(2, 6, 23, 0.72)",
+
+    dark: true,
 };

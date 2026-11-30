@@ -1,0 +1,52 @@
+import React from 'react';
+import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
+import CurrentThemeProvider from '../../utils/CurrentThemeProvider';
+import { ThemeColors } from '../../styles/colors';
+import { useAppState } from '../../context/AppStateContext';
+import {
+  InfoRow,
+  ScreenContainer,
+  SectionCard,
+  StateFeedbackView,
+  formatINR,
+} from '../../components';
+
+const AllSetScreen = ({ navigation }: any) => {
+  const currentTheme: ThemeColors = CurrentThemeProvider();
+  const { preferences, filteredProperties } = useAppState();
+
+  return (
+    <ScreenContainer surfaceBackground>
+      <StateFeedbackView
+        tone="success"
+        icon={<MaterialCommunityIcons name="check" size={42} color={currentTheme.white} />}
+        title="You're in!"
+        description={`${filteredProperties.length} verified listings match your preferences in ${preferences.targetArea}`}
+        primaryActionLabel="Explore listings"
+        onPrimaryAction={() => navigation.replace('mainTabs')}
+        secondaryActionLabel="Complete my profile"
+        onSecondaryAction={() => navigation.replace('editProfile')}
+      >
+        <SectionCard title="YOUR SETUP">
+          <InfoRow label="Area" value={preferences.targetArea} />
+          <InfoRow
+            label="Budget"
+            value={`${formatINR(preferences.budgetMin)} – ${formatINR(preferences.budgetMax)}`}
+          />
+          <InfoRow
+            label="Type"
+            value={preferences.roomTypes.length ? preferences.roomTypes.join(' / ') : 'Single / PG'}
+          />
+          <InfoRow
+            label="Matches"
+            value={`${filteredProperties.length} found`}
+            valueColor={currentTheme.success}
+            showDivider={false}
+          />
+        </SectionCard>
+      </StateFeedbackView>
+    </ScreenContainer>
+  );
+};
+
+export default AllSetScreen;
