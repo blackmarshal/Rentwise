@@ -1,0 +1,85 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.*
+
+# Environment variables & secrets
+.env
+.env.*
+!.env.example
+RentWise_MobileApp/src/configs/secrets/
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Runtime & user uploads (Backend)
+RentWise_Backend/src/uploads/*
+!RentWise_Backend/src/uploads/.gitkeep
+
+# Build outputs & testing
+dist/
+build/
+coverage/
+.nyc_output/
+.eslintcache
+*.tsbuildinfo
+
+# React Native / Metro / Bundler
+*.jsbundle
+.metro-health-check*
+.bundle/
+vendor/bundle/
+
+# Android / IntelliJ
+.gradle/
+local.properties
+*.iml
+*.hprof
+.cxx/
+*.keystore
+!debug.keystore
+.kotlin/
+*.apk
+*.aab
+
+# Xcode / iOS / CocoaPods
+**/Pods/
+DerivedData/
+xcuserdata/
+*.pbxuser
+!default.pbxuser
+*.mode1v3
+!default.mode1v3
+*.mode2v3
+!default.mode2v3
+*.perspectivev3
+!default.perspectivev3
+*.xccheckout
+*.moved-aside
+*.hmap
+*.ipa
+*.xcuserstate
+**/.xcode.env.local
+
+# Fastlane
+**/fastlane/report.xml
+**/fastlane/Preview.html
+**/fastlane/screenshots
+**/fastlane/test_output
+
+# IDEs & Editors
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
