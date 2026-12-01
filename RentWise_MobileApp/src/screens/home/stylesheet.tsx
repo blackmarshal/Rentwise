@@ -1,0 +1,190 @@
+import { StyleSheet } from 'react-native';
+import { FontFamily } from '../../styles/fonts';
+
+const styles = StyleSheet.create({
+  headerBlock: {
+    paddingHorizontal: 16,
+    paddingTop: 10,
+  },
+  topRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  greeting: {
+    fontFamily: FontFamily.bold,
+    fontSize: 24,
+  },
+  locationPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    marginTop: 4,
+  },
+  locationText: {
+    fontFamily: FontFamily.medium,
+    fontSize: 13,
+  },
+  headerActions: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  iconCircle: {
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  notifDot: {
+    position: 'absolute',
+    top: 9,
+    right: 9,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  headerBadge: {
+    position: 'absolute',
+    top: -4,
+    right: -4,
+    minWidth: 17,
+    height: 17,
+    borderRadius: 9,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 3,
+  },
+  headerBadgeText: {
+    fontFamily: FontFamily.bold,
+    fontSize: 9,
+  },
+  searchBarRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 14,
+  },
+  fakeSearch: {
+    flex: 1,
+    height: 48,
+    borderRadius: 14,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  searchPlaceholder: {
+    fontFamily: FontFamily.regular,
+    fontSize: 14,
+    flex: 1,
+  },
+  filterButton: {
+    height: 48,
+    minWidth: 48,
+    paddingHorizontal: 12,
+    borderRadius: 14,
+    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+  },
+  filterCountText: {
+    fontFamily: FontFamily.bold,
+    fontSize: 12,
+  },
+  chipsScroll: {
+    gap: 8,
+    paddingTop: 12,
+  },
+  roommateBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 12,
+    borderRadius: 16,
+    borderWidth: 1,
+  },
+  bannerIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  bannerTitle: {
+    fontFamily: FontFamily.semiBold,
+    fontSize: 13,
+  },
+  bannerSub: {
+    fontFamily: FontFamily.regular,
+    fontSize: 12,
+    marginTop: 2,
+  },
+  listSection: {
+    paddingHorizontal: 16,
+    marginTop: 18,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  sectionTitle: {
+    fontFamily: FontFamily.bold,
+    fontSize: 17,
+  },
+  mapCanvas: {
+    borderRadius: 14,
+    borderWidth: 1,
+    padding: 12,
+    gap: 10,
+  },
+  mapPinCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  pinTitle: {
+    fontFamily: FontFamily.semiBold,
+    fontSize: 14,
+  },
+  pinMeta: {
+    fontFamily: FontFamily.regular,
+    fontSize: 12,
+    marginTop: 2,
+  },
+  compareTray: {
+    position: 'absolute',
+    left: 16,
+    right: 16,
+    bottom: 12,
+    borderRadius: 18,
+    borderWidth: 1.5,
+    padding: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    elevation: 6,
+  },
+  trayTitle: {
+    fontFamily: FontFamily.bold,
+    fontSize: 14,
+  },
+  traySub: {
+    fontFamily: FontFamily.regular,
+    fontSize: 11,
+    marginTop: 2,
+  },
+});
+
+export default styles;

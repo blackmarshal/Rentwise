@@ -1,19 +1,24 @@
-import React, { useEffect, useRef } from 'react';
-import { Animated, Dimensions, Easing, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Animated, Dimensions, Easing, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import FastImage from 'react-native-fast-image';
 import Fontisto from 'react-native-vector-icons/Fontisto';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import CurrentThemeProvider from '../../utils/CurrentThemeProvider';
 import { ThemeColors } from '../../styles/colors';
-import { FontFamily } from '../../styles/fonts';
 import { BadgeTag, CustomButton } from '../../components';
+import * as splashController from './splashController';
+import styles from './stylesheet';
 
 const { height } = Dimensions.get('screen');
 
 const SplashScreen = ({ navigation }: any) => {
   const currentTheme: ThemeColors = CurrentThemeProvider();
   const insets = useSafeAreaInsets();
+  const [isBootstrapping, setIsBootstrapping] = useState(true);
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const lightImage = require('../../assets/images/rentwise_light.png');
   const darkImage = require('../../assets/images/rentwise_dark.png');
@@ -24,11 +29,11 @@ const SplashScreen = ({ navigation }: any) => {
 
   useEffect(() => {
     Animated.sequence([
-      Animated.delay(450),
+      Animated.delay(350),
       Animated.parallel([
         Animated.timing(logoTranslateY, {
           toValue: 0,
-          duration: 750,
+          duration: 700,
           easing: Easing.out(Easing.exp),
           useNativeDriver: true,
         }),
@@ -40,14 +45,53 @@ const SplashScreen = ({ navigation }: any) => {
         }),
         Animated.timing(contentOpacity, {
           toValue: 1,
-          duration: 600,
-          delay: 220,
+          duration: 550,
+          delay: 180,
           easing: Easing.out(Easing.cubic),
           useNativeDriver: true,
         }),
       ]),
     ]).start();
   }, [contentOpacity, logoScale, logoTranslateY]);
+
+  useEffect(() => {
+    let active = true;
+    splashController
+      .bootstrapSession()
+      .then(res => {
+        if (!active) return;
+        setIsAuthenticated(res.isAuthenticated);
+        setIsBootstrapping(false);
+      })
+      .catch(() => {
+        if (active) setIsBootstrapping(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isBootstrapping && isAuthenticated) {
+      const timer = setTimeout(() => {
+        navigation.replace('mainTabs');
+      }, 650);
+      return () => clearTimeout(timer);
+    }
+  }, [isAuthenticated, isBootstrapping, navigation]);
+
+  const handleGoogle = async () => {
+    setErrorMsg(null);
+    setGoogleLoading(true);
+    try {
+      await splashController.signInWithGoogle();
+      navigation.replace('onboarding');
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Unable to sign in right now. You can continue offline or retry.');
+    } finally {
+      setGoogleLoading(false);
+    }
+  };
 
   return (
     <View
@@ -92,8 +136,22 @@ const SplashScreen = ({ navigation }: any) => {
               icon={<MaterialCommunityIcons name="shield-check" size={12} color={currentTheme.success} />}
             />
           </View>
+          {isBootstrapping ? (
+            <View style={styles.bootRow}>
+              <ActivityIndicator size="small" color={currentTheme.primary} />
+              <Text style={[styles.bootText, { color: currentTheme.textSecondary }]}>
+                Checking session...
+              </Text>
+            </View>
+          ) : null}
         </Animated.View>
       </Animated.View>
+
+      {errorMsg ? (
+        <View style={[styles.errorBox, { backgroundColor: currentTheme.errorSoft }]}>
+          <Text style={[styles.errorText, { color: currentTheme.error }]}>{errorMsg}</Text>
+        </View>
+      ) : null}
 
       <Animated.View style={[styles.footer, { opacity: contentOpacity }]}>
         <CustomButton
@@ -108,47 +166,13 @@ const SplashScreen = ({ navigation }: any) => {
         <CustomButton
           title="Continue With Google"
           variant="outline"
-          onPressFunction={() => navigation.replace('onboarding')}
+          isLoading={googleLoading}
+          onPressFunction={handleGoogle}
           icon={<Fontisto name="google" color={currentTheme.primary} size={18} />}
         />
       </Animated.View>
     </View>
   );
 };
-
-const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    paddingHorizontal: 22,
-  },
-  heroWrap: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  taglineWrap: {
-    alignItems: 'center',
-    marginTop: 8,
-  },
-  tagline: {
-    fontFamily: FontFamily.bold,
-    fontSize: 22,
-    textAlign: 'center',
-  },
-  subTagline: {
-    fontFamily: FontFamily.regular,
-    fontSize: 13,
-    textAlign: 'center',
-    marginTop: 6,
-  },
-  pillRow: {
-    flexDirection: 'row',
-    gap: 8,
-    marginTop: 14,
-  },
-  footer: {
-    gap: 12,
-  },
-});
 
 export default SplashScreen;

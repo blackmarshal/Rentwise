@@ -1,94 +1,85 @@
-import { StyleSheet } from "react-native";
-import { ThemeColors } from "../../styles/colors";
-import { FontFamily } from "../../styles/fonts";
+import { StyleSheet } from 'react-native';
+import { FontFamily } from '../../styles/fonts';
 
-const getStyles = (currentTheme: ThemeColors) => {
-    return StyleSheet.create({
-        container: {
-            flex: 1,
-            backgroundColor: currentTheme.surface,
-            padding: 16,
-            paddingBottom: 0
-        },
-        titleContainer: {
-            marginTop: "20%",
-            marginBottom: "10%"
-        },
-        title: {
-            fontSize: 30,
-            color: currentTheme.textPrimary,
-            fontFamily: FontFamily.extraBold
-        },
-        subTitle: {
-            fontSize: 12,
-            color: currentTheme.textSecondary,
-            fontFamily: FontFamily.semiBold
-        },
-        profileContainer: {
-            borderWidth: 1,
-            borderColor: currentTheme.border,
-            flexDirection: "row",
-            borderRadius: 12,
-            height: "13%",
-            padding: 15,
-            justifyContent: "space-between"
-        },
-        imageContainer: {
-            width: "25%",
-            borderRadius: 20,
-            borderWidth: 2,
-            borderColor: currentTheme.primary,
-            borderStyle: 'dashed',
-            backgroundColor: `${currentTheme.primary}15`,
-            justifyContent: "center",
-            alignItems: "center"
-        },
-        imageTextContainer: {
-            width: "70%",
-            justifyContent: "center"
-        },
-        plusBadage: {
-            backgroundColor: currentTheme.primary,
-            height: 24,
-            width: 24,
-            borderRadius: 50,
-            justifyContent: "center",
-            alignItems: "center",
-            position: "absolute",
-            bottom: -10,
-            right: -10
-        },
-        imageTextTitle: {
-            fontSize: 24,
-            color: currentTheme.textPrimary,
-            fontFamily: FontFamily.semiBold
-        },
-        imageTextSubTitle: {
-            fontSize: 12,
-            color: currentTheme.textSecondary,
-            fontFamily: FontFamily.regular
-        },
-        createMyAccountView: {
-            paddingTop: 20,
-            borderTopWidth: 1,
-            borderTopColor: currentTheme.border,
-            backgroundColor: currentTheme.surface,
-            height: "16%"
-        },
-        alreadySignInTextView: {
-            flexDirection: "row",
-            alignSelf: "center",
-            marginTop: 10
-        },
-        alreadySignInText: {
-            color: currentTheme.textPrimary,
-            fontFamily: FontFamily.medium
-        },
-        SignInText: {
-            color: currentTheme.primary,
-            fontFamily: FontFamily.bold
-        },
-    })
-}
+const styles = StyleSheet.create({
+  title: {
+    fontFamily: FontFamily.bold,
+    fontSize: 28,
+  },
+  subTitle: {
+    fontFamily: FontFamily.regular,
+    fontSize: 14,
+    marginTop: 4,
+  },
+  profileContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    padding: 14,
+    borderRadius: 18,
+    borderWidth: 1,
+    marginTop: 18,
+    marginBottom: 8,
+  },
+  imageContainer: {
+    width: 58,
+    height: 58,
+    borderRadius: 29,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  avatarPreview: {
+    width: 55,
+    height: 55,
+    borderRadius: 28,
+  },
+  plusBadge: {
+    position: 'absolute',
+    right: -2,
+    bottom: -2,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  imageTitle: {
+    fontFamily: FontFamily.semiBold,
+    fontSize: 15,
+  },
+  imageSub: {
+    fontFamily: FontFamily.regular,
+    fontSize: 12,
+    marginTop: 2,
+  },
+  errorBanner: {
+    marginVertical: 8,
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  errorText: {
+    fontFamily: FontFamily.medium,
+    fontSize: 13,
+  },
+  footer: {
+    gap: 12,
+  },
+  signInRow: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  prompt: {
+    fontFamily: FontFamily.regular,
+    fontSize: 14,
+  },
+  link: {
+    fontFamily: FontFamily.bold,
+    fontSize: 14,
+  },
+});
 
-export default getStyles;
+export default styles;

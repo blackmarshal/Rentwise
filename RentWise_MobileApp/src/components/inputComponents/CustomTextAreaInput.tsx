@@ -11,7 +11,7 @@ import * as Validations from "../../utils/Validations";
 import SVGErrorOutline from "../../assets/icons/ErrorOutline.svg";
 import SVGArrowDropUp from "../../assets/icons/ArrowDropUp.svg";
 
-const CustomTextAreaInput = (props) => {
+const CustomTextAreaInput = (props: any) => {
   const styles = getStyles();
 
   const [textVal, setTextVal] = useState("");
@@ -24,30 +24,31 @@ const CustomTextAreaInput = (props) => {
     setNumberOfLines(props.numberOfLines || 5);
   }, [props.numberOfLines]);
 
-  const validateInput = (text) => {
+  const validateInput = (text: any) => {
     setErrorText(""); // Reset error before validating
 
     const { validation } = props;
     if (validation) {
       validation.value = text;
-      const validationFn = Validations[`check${validation.validationType}`];
+      const validationsMap = Validations as Record<string, any>;
+      const validationFn = validationsMap[`check${validation.validationType}`];
       if (validationFn && validationFn(validation)) {
         setErrorText(
           validation.validationMessage ||
-          Validations[`${validation.validationType}ErrorMessage`] ||
+          validationsMap[`${validation.validationType}ErrorMessage`] ||
           "Invalid input"
         );
       }
     }
   };
 
-  const handleChangeText = (text) => {
+  const handleChangeText = (text: any) => {
     setTextVal(text);
     props.onChangeText?.(text);
     if (props.validation) validateInput(text);
   };
 
-  const handleFocusChange = (focusState) => {
+  const handleFocusChange = (focusState: any) => {
     setIsFocus(focusState);
     focusState ? props.onFocus?.() : props.onBlur?.();
   };
@@ -197,9 +198,6 @@ const getStyles = () =>
             alignItems: 'flex-end',
             height: '100%',
             marginTop: 10
-        },
-        tooltipText: {
-            color: 'white',
         },
     errorArrowIcon: {
       color: "red",

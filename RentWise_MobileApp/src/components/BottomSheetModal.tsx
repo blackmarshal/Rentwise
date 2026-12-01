@@ -71,7 +71,7 @@ export const BottomSheetModal: React.FC<BottomSheetModalProps> = ({
       <View style={styles.root}>
         <Animated.View
           style={[
-            styles.backdrop,
+            StyleSheet.absoluteFill,
             { backgroundColor: currentTheme.overlay, opacity: backdropAnim },
           ]}
         >
@@ -127,9 +127,6 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
     justifyContent: 'flex-end',
-  },
-  backdrop: {
-    ...StyleSheet.absoluteFillObject,
   },
   sheet: {
     maxHeight: '88%',

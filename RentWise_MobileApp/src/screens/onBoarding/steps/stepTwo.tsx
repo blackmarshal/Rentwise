@@ -4,8 +4,7 @@ import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityI
 import CurrentThemeProvider from '../../../utils/CurrentThemeProvider';
 import { ThemeColors } from '../../../styles/colors';
 import { FontFamily } from '../../../styles/fonts';
-import { useAppState } from '../../../context/AppStateContext';
-import { RoomType } from '../../../types';
+import { OnboardingPreferences, RoomType } from '../../../types';
 import { SectionCard, SelectableChip, formatINR } from '../../../components';
 
 const BUDGET_PRESETS = [
@@ -22,16 +21,20 @@ const ROOM_CHOICES: { type: RoomType; desc: string; icon: string }[] = [
   { type: '1BHK', desc: 'Full unit', icon: 'door-open' },
 ];
 
-const StepTwo = () => {
+interface StepProps {
+  preferences: OnboardingPreferences;
+  onUpdatePreferences: (patch: Partial<OnboardingPreferences>) => void;
+}
+
+const StepTwo: React.FC<StepProps> = ({ preferences, onUpdatePreferences }) => {
   const currentTheme: ThemeColors = CurrentThemeProvider();
-  const { preferences, updatePreferences } = useAppState();
 
   const toggleRoomType = (type: RoomType) => {
     const exists = preferences.roomTypes.includes(type);
     const next = exists
       ? preferences.roomTypes.filter(r => r !== type)
       : [...preferences.roomTypes, type];
-    updatePreferences({ roomTypes: next.length ? next : [type] });
+    onUpdatePreferences({ roomTypes: next.length ? next : [type] });
   };
 
   return (
@@ -57,7 +60,7 @@ const StepTwo = () => {
                 subtitle={preset.sub}
                 selected={active}
                 style={{ width: '48%' }}
-                onPress={() => updatePreferences({ budgetMin: preset.min, budgetMax: preset.max })}
+                onPress={() => onUpdatePreferences({ budgetMin: preset.min, budgetMax: preset.max })}
               />
             );
           })}

@@ -1,11 +1,9 @@
-import React from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Text, TouchableOpacity, View } from 'react-native';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import Feather from 'react-native-vector-icons/Feather';
 import CurrentThemeProvider from '../../utils/CurrentThemeProvider';
 import { ThemeColors } from '../../styles/colors';
-import { FontFamily } from '../../styles/fonts';
-import { useAppState } from '../../context/AppStateContext';
 import {
   AnimatedEntrance,
   BadgeTag,
@@ -13,18 +11,19 @@ import {
   ScreenContainer,
   SectionCard,
 } from '../../components';
+import * as exploreController from './exploreController';
+import styles from './stylesheet';
 
 const ExploreScreen = ({ navigation }: any) => {
   const currentTheme: ThemeColors = CurrentThemeProvider();
-  const {
-    properties,
-    savedIds,
-    toggleSaved,
-    compareIds,
-    toggleCompare,
-    updateFilters,
-    setActiveTab,
-  } = useAppState();
+  const [state, setState] = useState(() => exploreController.getExploreState());
+
+  useEffect(() => {
+    setState(exploreController.getExploreState());
+    return exploreController.subscribeExploreState(setState);
+  }, []);
+
+  const { properties, savedIds, compareIds } = state;
 
   const collections = [
     {
@@ -32,8 +31,8 @@ const ExploreScreen = ({ navigation }: any) => {
       sub: 'Best value & verified reviews',
       icon: 'brain',
       onPress: () => {
-        updateFilters({ quickChip: 'Verified Only' });
-        setActiveTab('Home');
+        exploreController.updateFilters({ quickChip: 'Verified Only' });
+        exploreController.switchTab('Home');
       },
     },
     {
@@ -41,8 +40,8 @@ const ExploreScreen = ({ navigation }: any) => {
       sub: 'Keep ₹15k–₹25k in your bank',
       icon: 'cash-check',
       onPress: () => {
-        updateFilters({ quickChip: 'No Deposit' });
-        setActiveTab('Home');
+        exploreController.updateFilters({ quickChip: 'No Deposit' });
+        exploreController.switchTab('Home');
       },
     },
     {
@@ -66,6 +65,30 @@ const ExploreScreen = ({ navigation }: any) => {
       title="Explore"
       subtitle="Curated collections & smart tools"
       scrollable
+      rightAction={
+        <TouchableOpacity
+          onPress={() => navigation.navigate('saved')}
+          accessibilityLabel="Saved properties"
+          style={[
+            styles.savedHeaderBtn,
+            { backgroundColor: currentTheme.background, borderColor: currentTheme.border },
+          ]}
+        >
+          <Feather name="heart" size={18} color={currentTheme.textPrimary} />
+          {savedIds.length > 0 ? (
+            <View
+              style={[
+                styles.savedBadge,
+                { backgroundColor: currentTheme.primary, borderColor: currentTheme.surface },
+              ]}
+            >
+              <Text style={[styles.savedBadgeText, { color: currentTheme.white }]}>
+                {savedIds.length > 9 ? '9+' : savedIds.length}
+              </Text>
+            </View>
+          ) : null}
+        </TouchableOpacity>
+      }
     >
       <AnimatedEntrance index={0}>
         <TouchableOpacity
@@ -118,9 +141,9 @@ const ExploreScreen = ({ navigation }: any) => {
             <PropertyCard
               property={prop}
               isSaved={savedIds.includes(prop.id)}
-              onToggleSave={() => toggleSaved(prop.id)}
+              onToggleSave={() => exploreController.toggleSaved(prop.id)}
               isCompared={compareIds.includes(prop.id)}
-              onToggleCompare={() => toggleCompare(prop.id)}
+              onToggleCompare={() => exploreController.toggleCompare(prop.id)}
               onPress={() => navigation.navigate('listingDetail', { propertyId: prop.id })}
             />
           </AnimatedEntrance>
@@ -129,56 +152,5 @@ const ExploreScreen = ({ navigation }: any) => {
     </ScreenContainer>
   );
 };
-
-const styles = StyleSheet.create({
-  searchTrigger: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingHorizontal: 14,
-    height: 50,
-    borderRadius: 16,
-    borderWidth: 1,
-    marginBottom: 16,
-  },
-  searchText: {
-    fontFamily: FontFamily.regular,
-    fontSize: 14,
-  },
-  grid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
-    justifyContent: 'space-between',
-  },
-  colCard: {
-    width: '48.5%',
-    borderRadius: 18,
-    borderWidth: 1,
-    padding: 14,
-  },
-  colIcon: {
-    width: 42,
-    height: 42,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 10,
-  },
-  colTitle: {
-    fontFamily: FontFamily.bold,
-    fontSize: 14,
-  },
-  colSub: {
-    fontFamily: FontFamily.regular,
-    fontSize: 12,
-    marginTop: 3,
-  },
-  badgeLine: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-});
 
 export default ExploreScreen;

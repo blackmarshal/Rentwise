@@ -3,12 +3,16 @@ import { StyleSheet, Text, View } from 'react-native';
 import CurrentThemeProvider from '../../../utils/CurrentThemeProvider';
 import { ThemeColors } from '../../../styles/colors';
 import { FontFamily } from '../../../styles/fonts';
-import { useAppState } from '../../../context/AppStateContext';
+import { OnboardingPreferences } from '../../../types';
 import { SelectableChip } from '../../../components';
 
-const StepThree = () => {
+interface StepProps {
+  preferences: OnboardingPreferences;
+  onUpdatePreferences: (patch: Partial<OnboardingPreferences>) => void;
+}
+
+const StepThree: React.FC<StepProps> = ({ preferences, onUpdatePreferences }) => {
   const currentTheme: ThemeColors = CurrentThemeProvider();
-  const { preferences, updatePreferences } = useAppState();
 
   return (
     <View>
@@ -24,7 +28,7 @@ const StepThree = () => {
             key={opt}
             label={opt}
             selected={preferences.sleepSchedule === opt}
-            onPress={() => updatePreferences({ sleepSchedule: opt })}
+            onPress={() => onUpdatePreferences({ sleepSchedule: opt })}
           />
         ))}
       </View>
@@ -36,7 +40,7 @@ const StepThree = () => {
             key={opt}
             label={opt}
             selected={preferences.diet === opt}
-            onPress={() => updatePreferences({ diet: opt })}
+            onPress={() => onUpdatePreferences({ diet: opt })}
           />
         ))}
       </View>
@@ -48,7 +52,7 @@ const StepThree = () => {
             key={opt}
             label={opt}
             selected={preferences.workMode === opt}
-            onPress={() => updatePreferences({ workMode: opt })}
+            onPress={() => onUpdatePreferences({ workMode: opt })}
           />
         ))}
       </View>
@@ -60,7 +64,7 @@ const StepThree = () => {
             key={opt}
             label={opt}
             selected={preferences.cleanliness === opt}
-            onPress={() => updatePreferences({ cleanliness: opt })}
+            onPress={() => onUpdatePreferences({ cleanliness: opt })}
           />
         ))}
       </View>
@@ -72,7 +76,7 @@ const StepThree = () => {
             key={opt}
             label={opt}
             selected={preferences.socialStyle === opt}
-            onPress={() => updatePreferences({ socialStyle: opt })}
+            onPress={() => onUpdatePreferences({ socialStyle: opt })}
           />
         ))}
       </View>

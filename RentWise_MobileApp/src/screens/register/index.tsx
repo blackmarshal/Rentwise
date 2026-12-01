@@ -1,46 +1,113 @@
 import React, { useState } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Text, TouchableOpacity, View } from 'react-native';
+import FastImage from 'react-native-fast-image';
 import Feather from 'react-native-vector-icons/Feather';
 import CurrentThemeProvider from '../../utils/CurrentThemeProvider';
 import { ThemeColors } from '../../styles/colors';
-import { FontFamily } from '../../styles/fonts';
-import { useAppState } from '../../context/AppStateContext';
+import { resolveMediaUrl } from '../../networking/Api';
+import { PickedMedia } from '../../types';
+import { captureImageFromCamera, pickSingleImage } from '../../utils/MediaPicker';
 import {
   AnimatedEntrance,
   CustomButton,
   CustomInput,
+  MediaSourceModal,
   ScreenContainer,
 } from '../../components';
+import * as registerController from './registerController';
+import styles from './stylesheet';
 
 const RegistrationScreen = ({ navigation }: any) => {
   const currentTheme: ThemeColors = CurrentThemeProvider();
-  const { user, updateUser } = useAppState();
+  const initialUser = registerController.getInitialUser();
 
-  const [name, setName] = useState(user.name);
-  const [phone, setPhone] = useState(user.phone);
-  const [age, setAge] = useState(user.age);
-  const [gender, setGender] = useState(user.gender);
-  const [role, setRole] = useState<'Tenant' | 'Owner'>(user.role);
-  const [profession, setProfession] = useState(user.profession);
-  const [email, setEmail] = useState(user.email);
-  const [photoUploaded, setPhotoUploaded] = useState(false);
+  const [name, setName] = useState(initialUser.name);
+  const [phone, setPhone] = useState(initialUser.phone);
+  const [age, setAge] = useState(initialUser.age);
+  const [gender, setGender] = useState(initialUser.gender);
+  const [role, setRole] = useState<'Tenant' | 'Owner'>(initialUser.role);
+  const [profession, setProfession] = useState(initialUser.profession);
+  const [email, setEmail] = useState(initialUser.email);
 
-  const handleSubmit = () => {
-    updateUser({
-      name: name.trim() || user.name,
-      phone: phone.trim() || user.phone,
-      age: age.trim() || user.age,
-      gender,
-      role,
-      profession: profession.trim() || user.profession,
-      email: email.trim() || user.email,
-      landlordMode: role === 'Owner',
-    });
-    navigation.navigate('otpVerify', {
-      phone: `+91 ${phone.trim() || user.phone}`,
-      nextRoute: 'onboarding',
-    });
+  const [pickedPhoto, setPickedPhoto] = useState<PickedMedia | null>(null);
+  const [uploadedPhotoUrl, setUploadedPhotoUrl] = useState<string>(initialUser.profilePhoto || '');
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const cleanPhone = phone.replace(/[^0-9]/g, '').slice(0, 10);
+  const isFormValid = name.trim().length >= 2 && /^[6-9]\d{9}$/.test(cleanPhone);
+
+  const handleSelectedPhoto = async (media: PickedMedia | null) => {
+    if (!media) return;
+    setPickedPhoto(media);
+    setErrorMsg(null);
+    setUploadingPhoto(true);
+    try {
+      const url = await registerController.uploadProfilePhoto(media);
+      setUploadedPhotoUrl(url);
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Photo selected locally — upload will retry when online.');
+    } finally {
+      setUploadingPhoto(false);
+    }
   };
+
+  const handleSubmit = async () => {
+    if (!isFormValid) {
+      setErrorMsg('Please enter your full name and a valid 10-digit mobile number.');
+      return;
+    }
+    setErrorMsg(null);
+    setSubmitting(true);
+    try {
+      let profilePhoto = uploadedPhotoUrl;
+      if (pickedPhoto && !profilePhoto) {
+        try {
+          profilePhoto = await registerController.uploadProfilePhoto(pickedPhoto);
+          setUploadedPhotoUrl(profilePhoto);
+        } catch {
+          // continue registration even if upload couldn't complete
+        }
+      }
+
+      const res = await registerController.registerAccount({
+        name: name.trim(),
+        phone: cleanPhone,
+        age: age.trim() || '24',
+        gender,
+        role,
+        profession: profession.trim() || initialUser.profession,
+        email: email.trim() || initialUser.email,
+        profilePhoto,
+        sendOtp: true,
+      });
+
+      navigation.navigate('otpVerify', {
+        phone: `+91 ${cleanPhone}`,
+        rawPhone: cleanPhone,
+        devOtp: res.devOtp,
+        pendingUser: {
+          name: name.trim(),
+          phone: cleanPhone,
+          age: age.trim() || '24',
+          gender,
+          role,
+          profession: profession.trim() || initialUser.profession,
+          email: email.trim() || initialUser.email,
+          profilePhoto,
+        },
+        nextRoute: 'onboarding',
+      });
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Could not create account. Please check your connection.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const previewUri = pickedPhoto?.uri || resolveMediaUrl(uploadedPhotoUrl);
 
   return (
     <ScreenContainer
@@ -49,7 +116,12 @@ const RegistrationScreen = ({ navigation }: any) => {
       surfaceBackground
       footer={
         <View style={styles.footer}>
-          <CustomButton title="Create my account" onPressFunction={handleSubmit} />
+          <CustomButton
+            title="Create my account"
+            isLoading={submitting}
+            disabled={!isFormValid || submitting || uploadingPhoto}
+            onPressFunction={handleSubmit}
+          />
           <View style={styles.signInRow}>
             <Text style={[styles.prompt, { color: currentTheme.textSecondary }]}>
               Already have an account?{' '}
@@ -73,13 +145,13 @@ const RegistrationScreen = ({ navigation }: any) => {
 
       <AnimatedEntrance index={1}>
         <TouchableOpacity
-          onPress={() => setPhotoUploaded(prev => !prev)}
+          onPress={() => setPickerOpen(true)}
           activeOpacity={0.8}
           style={[
             styles.profileContainer,
             {
               backgroundColor: currentTheme.background,
-              borderColor: photoUploaded ? currentTheme.success : currentTheme.border,
+              borderColor: previewUri ? currentTheme.success : currentTheme.border,
             },
           ]}
         >
@@ -87,32 +159,51 @@ const RegistrationScreen = ({ navigation }: any) => {
             style={[
               styles.imageContainer,
               {
-                backgroundColor: photoUploaded ? currentTheme.successSoft : currentTheme.primarySoft,
-                borderColor: photoUploaded ? currentTheme.success : currentTheme.primary,
+                backgroundColor: previewUri ? currentTheme.successSoft : currentTheme.primarySoft,
+                borderColor: previewUri ? currentTheme.success : currentTheme.primary,
               },
             ]}
           >
-            <Feather
-              name={photoUploaded ? 'check' : 'camera'}
-              color={photoUploaded ? currentTheme.success : currentTheme.primary}
-              size={22}
-            />
-            {!photoUploaded && (
-              <View style={[styles.plusBadge, { backgroundColor: currentTheme.primary }]}>
-                <Feather name="plus" color={currentTheme.white} size={13} />
-              </View>
+            {uploadingPhoto ? (
+              <ActivityIndicator size="small" color={currentTheme.primary} />
+            ) : previewUri ? (
+              <FastImage
+                source={{ uri: previewUri }}
+                style={styles.avatarPreview}
+                resizeMode={FastImage.resizeMode.cover}
+              />
+            ) : (
+              <Feather name="camera" color={currentTheme.primary} size={22} />
             )}
+            <View
+              style={[
+                styles.plusBadge,
+                { backgroundColor: previewUri ? currentTheme.success : currentTheme.primary },
+              ]}
+            >
+              <Feather name={previewUri ? 'edit-2' : 'plus'} color={currentTheme.white} size={11} />
+            </View>
           </View>
           <View style={{ flex: 1 }}>
             <Text style={[styles.imageTitle, { color: currentTheme.textPrimary }]}>
-              {photoUploaded ? 'Profile photo ready' : 'Upload profile photo'}
+              {uploadingPhoto
+                ? 'Uploading profile photo...'
+                : previewUri
+                ? 'Profile photo selected'
+                : 'Upload profile photo'}
             </Text>
             <Text style={[styles.imageSub, { color: currentTheme.textSecondary }]}>
-              Helps landlords trust you 3x faster
+              {previewUri ? 'Tap to change or retake photo' : 'Camera or gallery · helps landlords trust you 3x faster'}
             </Text>
           </View>
         </TouchableOpacity>
       </AnimatedEntrance>
+
+      {errorMsg ? (
+        <View style={[styles.errorBanner, { backgroundColor: currentTheme.errorSoft, borderColor: currentTheme.error }]}>
+          <Text style={[styles.errorText, { color: currentTheme.error }]}>{errorMsg}</Text>
+        </View>
+      ) : null}
 
       <AnimatedEntrance index={2}>
         <CustomInput
@@ -128,6 +219,7 @@ const RegistrationScreen = ({ navigation }: any) => {
           countryCode={[{ id: 91, label: '+91', value: '91' }]}
           labelText="Phone number"
           placeholder="10-digit mobile number"
+          keyboardType="phone-pad"
           value={phone}
           onChangeText={text => setPhone(text.replace(/[^0-9]/g, '').slice(0, 10))}
         />
@@ -177,74 +269,25 @@ const RegistrationScreen = ({ navigation }: any) => {
           onChangeText={setEmail}
         />
       </AnimatedEntrance>
+
+      <MediaSourceModal
+        visible={pickerOpen}
+        onClose={() => setPickerOpen(false)}
+        title="Profile Photo"
+        subtitle="Select a clear headshot for verified landlord & roommate trust"
+        onCamera={async () => handleSelectedPhoto(await captureImageFromCamera(true))}
+        onGallery={async () => handleSelectedPhoto(await pickSingleImage(true))}
+        onRemove={
+          previewUri
+            ? () => {
+                setPickedPhoto(null);
+                setUploadedPhotoUrl('');
+              }
+            : undefined
+        }
+      />
     </ScreenContainer>
   );
 };
-
-const styles = StyleSheet.create({
-  title: {
-    fontFamily: FontFamily.bold,
-    fontSize: 28,
-  },
-  subTitle: {
-    fontFamily: FontFamily.regular,
-    fontSize: 14,
-    marginTop: 4,
-  },
-  profileContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-    padding: 14,
-    borderRadius: 18,
-    borderWidth: 1,
-    marginTop: 18,
-    marginBottom: 8,
-  },
-  imageContainer: {
-    width: 58,
-    height: 58,
-    borderRadius: 29,
-    borderWidth: 1.5,
-    alignItems: 'center',
-    justifyContent: 'center',
-    position: 'relative',
-  },
-  plusBadge: {
-    position: 'absolute',
-    right: -2,
-    bottom: -2,
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  imageTitle: {
-    fontFamily: FontFamily.semiBold,
-    fontSize: 15,
-  },
-  imageSub: {
-    fontFamily: FontFamily.regular,
-    fontSize: 12,
-    marginTop: 2,
-  },
-  footer: {
-    gap: 12,
-  },
-  signInRow: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  prompt: {
-    fontFamily: FontFamily.regular,
-    fontSize: 14,
-  },
-  link: {
-    fontFamily: FontFamily.bold,
-    fontSize: 14,
-  },
-});
 
 export default RegistrationScreen;

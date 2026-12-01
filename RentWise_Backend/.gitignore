@@ -1,0 +1,6 @@
+node_modules/
+.env
+src/database/localdb.json
+src/database/localdb.json.tmp
+src/uploads/**/*
+!src/uploads/**/.gitkeep

@@ -1,10 +1,12 @@
 import React from 'react';
 import { StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
+import FastImage from 'react-native-fast-image';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import CurrentThemeProvider from '../utils/CurrentThemeProvider';
 import { ThemeColors } from '../styles/colors';
 import { FontFamily } from '../styles/fonts';
 import { getInitials } from '../utils/Utils';
+import { resolveMediaUrl } from '../networking/Api';
 
 interface SectionCardProps {
   title?: string;
@@ -181,11 +183,18 @@ interface AvatarProps {
   name: string;
   size?: number;
   verified?: boolean;
+  imageUri?: string;
 }
 
-export const Avatar: React.FC<AvatarProps> = ({ name, size = 46, verified = false }) => {
+export const Avatar: React.FC<AvatarProps> = ({
+  name,
+  size = 46,
+  verified = false,
+  imageUri,
+}) => {
   const currentTheme: ThemeColors = CurrentThemeProvider();
   const initials = getInitials(name).slice(0, 2) || 'RW';
+  const resolvedUri = resolveMediaUrl(imageUri);
   return (
     <View style={{ width: size, height: size }}>
       <View
@@ -198,17 +207,26 @@ export const Avatar: React.FC<AvatarProps> = ({ name, size = 46, verified = fals
           borderColor: currentTheme.primary,
           alignItems: 'center',
           justifyContent: 'center',
+          overflow: 'hidden',
         }}
       >
-        <Text
-          style={{
-            fontFamily: FontFamily.bold,
-            fontSize: Math.round(size * 0.36),
-            color: currentTheme.primary,
-          }}
-        >
-          {initials}
-        </Text>
+        {resolvedUri ? (
+          <FastImage
+            source={{ uri: resolvedUri }}
+            style={{ width: size, height: size }}
+            resizeMode={FastImage.resizeMode.cover}
+          />
+        ) : (
+          <Text
+            style={{
+              fontFamily: FontFamily.bold,
+              fontSize: Math.round(size * 0.36),
+              color: currentTheme.primary,
+            }}
+          >
+            {initials}
+          </Text>
+        )}
       </View>
       {verified && (
         <View

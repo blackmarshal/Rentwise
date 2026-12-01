@@ -1,3 +1,4 @@
+import React from 'react';
 import CustomTextInput from './CustomTextInput'
 import CustomTextAreaInput from './CustomTextAreaInput'
 import CustomSearchInput from './CustomSearchInput'

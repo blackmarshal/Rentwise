@@ -1,11 +1,10 @@
-import React from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import Feather from 'react-native-vector-icons/Feather';
 import CurrentThemeProvider from '../../utils/CurrentThemeProvider';
 import { ThemeColors } from '../../styles/colors';
 import { FontFamily } from '../../styles/fonts';
-import { useAppState } from '../../context/AppStateContext';
 import { Property } from '../../types';
 import {
   AnimatedEntrance,
@@ -16,14 +15,19 @@ import {
   StateFeedbackView,
   formatINR,
 } from '../../components';
+import * as compareController from './compareController';
+import styles from './stylesheet';
 
 const CompareScreen = ({ navigation }: any) => {
   const currentTheme: ThemeColors = CurrentThemeProvider();
-  const { properties, compareIds, toggleCompare, clearCompare, setActiveTab } = useAppState();
+  const [state, setState] = useState(() => compareController.getCompareState());
 
-  const items: Property[] = compareIds
-    .map(id => properties.find(p => p.id === id))
-    .filter((p): p is Property => Boolean(p));
+  useEffect(() => {
+    setState(compareController.getCompareState());
+    return compareController.subscribeCompareState(setState);
+  }, []);
+
+  const { items } = state;
 
   if (items.length < 2) {
     return (
@@ -37,7 +41,7 @@ const CompareScreen = ({ navigation }: any) => {
           title="Select 2–3 properties"
           description="Tap 'Compare' on any listing card to evaluate true monthly cost, Rent Score, deposit, and commute side-by-side."
           primaryActionLabel="Browse listings"
-          onPrimaryAction={() => setActiveTab('Home')}
+          onPrimaryAction={() => compareController.switchTab('Home')}
         />
       </ScreenContainer>
     );
@@ -114,7 +118,7 @@ const CompareScreen = ({ navigation }: any) => {
       subtitle={`${items.length} shortlisted properties`}
       scrollable
       rightAction={
-        <TouchableOpacity onPress={clearCompare}>
+        <TouchableOpacity onPress={compareController.clearCompare}>
           <Text style={[styles.clearText, { color: currentTheme.primary }]}>Clear</Text>
         </TouchableOpacity>
       }
@@ -172,7 +176,7 @@ const CompareScreen = ({ navigation }: any) => {
                         {item.title}
                       </Text>
                       <TouchableOpacity
-                        onPress={() => toggleCompare(item.id)}
+                        onPress={() => compareController.toggleCompare(item.id)}
                         style={{ marginTop: 4 }}
                       >
                         <Text style={[styles.removeLink, { color: currentTheme.error }]}>
@@ -253,69 +257,5 @@ const CompareScreen = ({ navigation }: any) => {
     </ScreenContainer>
   );
 };
-
-const styles = StyleSheet.create({
-  clearText: {
-    fontFamily: FontFamily.semiBold,
-    fontSize: 13,
-  },
-  winnerBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    padding: 14,
-    borderRadius: 16,
-    borderWidth: 1,
-  },
-  winnerTitle: {
-    fontFamily: FontFamily.bold,
-    fontSize: 15,
-  },
-  winnerSub: {
-    fontFamily: FontFamily.regular,
-    fontSize: 12,
-    marginTop: 2,
-  },
-  tableRow: {
-    flexDirection: 'row',
-    borderBottomWidth: 1,
-  },
-  attrCol: {
-    width: 124,
-    padding: 12,
-    justifyContent: 'center',
-    borderRightWidth: 1,
-  },
-  valCol: {
-    width: 136,
-    padding: 12,
-    justifyContent: 'center',
-    borderRightWidth: 1,
-  },
-  headerAttr: {
-    fontFamily: FontFamily.bold,
-    fontSize: 11,
-  },
-  colTitle: {
-    fontFamily: FontFamily.bold,
-    fontSize: 13,
-  },
-  removeLink: {
-    fontFamily: FontFamily.medium,
-    fontSize: 11,
-  },
-  attrLabel: {
-    fontFamily: FontFamily.medium,
-    fontSize: 12,
-  },
-  valText: {
-    fontSize: 13,
-  },
-  ctaRow: {
-    flexDirection: 'row',
-    gap: 10,
-    marginTop: 16,
-  },
-});
 
 export default CompareScreen;

@@ -1,17 +1,9 @@
-import React, { useState } from 'react';
-import {
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { RefreshControl, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import Feather from 'react-native-vector-icons/Feather';
 import CurrentThemeProvider from '../../utils/CurrentThemeProvider';
 import { ThemeColors } from '../../styles/colors';
-import { FontFamily } from '../../styles/fonts';
-import { useAppState } from '../../context/AppStateContext';
 import { FilterState } from '../../types';
 import {
   AnimatedEntrance,
@@ -26,6 +18,8 @@ import {
   StateFeedbackView,
   formatINR,
 } from '../../components';
+import * as homeController from './homeController';
+import styles from './stylesheet';
 
 const QUICK_CHIPS: FilterState['quickChip'][] = [
   'All',
@@ -37,26 +31,36 @@ const QUICK_CHIPS: FilterState['quickChip'][] = [
 
 const HomeFeedScreen = ({ navigation }: any) => {
   const currentTheme: ThemeColors = CurrentThemeProvider();
+  const [homeState, setHomeState] = useState(() => homeController.getHomeState());
+  const [filterSheetVisible, setFilterSheetVisible] = useState(false);
+  const [mapMode, setMapMode] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+
+  useEffect(() => {
+    setHomeState(homeController.getHomeState());
+    return homeController.subscribeHomeState(setHomeState);
+  }, []);
+
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    try {
+      await homeController.refreshHomeFeed();
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
   const {
     user,
     preferences,
     filteredProperties,
     filters,
-    updateFilters,
-    resetFilters,
     searchQuery,
     savedIds,
-    toggleSaved,
     compareIds,
-    toggleCompare,
-    notifications,
-    setActiveTab,
-  } = useAppState();
+    unreadNotifications,
+  } = homeState;
 
-  const [filterSheetVisible, setFilterSheetVisible] = useState(false);
-  const [mapMode, setMapMode] = useState(false);
-
-  const unreadNotifications = notifications.filter(n => n.unread).length;
   const activeFilterCount =
     (filters.amenities.length > 0 ? 1 : 0) +
     (filters.foodPolicy !== 'Any' ? 1 : 0) +
@@ -70,6 +74,14 @@ const HomeFeedScreen = ({ navigation }: any) => {
     <ScreenContainer noHorizontalPadding>
       <ScrollView
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={handleRefresh}
+            tintColor={currentTheme.primary}
+            colors={[currentTheme.primary]}
+          />
+        }
         contentContainerStyle={{ paddingBottom: compareIds.length > 0 ? 96 : 24 }}
       >
         <View style={styles.headerBlock}>
@@ -93,17 +105,31 @@ const HomeFeedScreen = ({ navigation }: any) => {
 
               <View style={styles.headerActions}>
                 <TouchableOpacity
-                  onPress={() => navigation.navigate('chatList')}
+                  onPress={() => navigation.navigate('saved')}
+                  accessibilityLabel="Saved properties"
                   style={[
                     styles.iconCircle,
                     { backgroundColor: currentTheme.surface, borderColor: currentTheme.border },
                   ]}
                 >
-                  <Feather name="message-circle" size={19} color={currentTheme.textPrimary} />
+                  <Feather name="heart" size={19} color={currentTheme.textPrimary} />
+                  {savedIds.length > 0 ? (
+                    <View
+                      style={[
+                        styles.headerBadge,
+                        { backgroundColor: currentTheme.primary, borderColor: currentTheme.surface },
+                      ]}
+                    >
+                      <Text style={[styles.headerBadgeText, { color: currentTheme.white }]}>
+                        {savedIds.length > 9 ? '9+' : savedIds.length}
+                      </Text>
+                    </View>
+                  ) : null}
                 </TouchableOpacity>
 
                 <TouchableOpacity
                   onPress={() => navigation.navigate('notifications')}
+                  accessibilityLabel="Notifications"
                   style={[
                     styles.iconCircle,
                     { backgroundColor: currentTheme.surface, borderColor: currentTheme.border },
@@ -186,7 +212,7 @@ const HomeFeedScreen = ({ navigation }: any) => {
                   key={chip}
                   label={chip}
                   selected={filters.quickChip === chip}
-                  onPress={() => updateFilters({ quickChip: chip })}
+                  onPress={() => homeController.updateFilters({ quickChip: chip })}
                 />
               ))}
             </ScrollView>
@@ -236,7 +262,7 @@ const HomeFeedScreen = ({ navigation }: any) => {
                 title="No matching listings"
                 description="No verified listings match all current filters. Try resetting filters or widening your budget."
                 primaryActionLabel="Reset filters"
-                onPrimaryAction={resetFilters}
+                onPrimaryAction={homeController.resetFilters}
                 secondaryActionLabel="Open empty state preview"
                 onSecondaryAction={() => navigation.navigate('emptyState')}
               />
@@ -283,9 +309,9 @@ const HomeFeedScreen = ({ navigation }: any) => {
                 <PropertyCard
                   property={property}
                   isSaved={savedIds.includes(property.id)}
-                  onToggleSave={() => toggleSaved(property.id)}
+                  onToggleSave={() => homeController.toggleSavedProperty(property.id)}
                   isCompared={compareIds.includes(property.id)}
-                  onToggleCompare={() => toggleCompare(property.id)}
+                  onToggleCompare={() => homeController.toggleCompareProperty(property.id)}
                   onPress={() => navigation.navigate('listingDetail', { propertyId: property.id })}
                 />
               </AnimatedEntrance>
@@ -313,7 +339,7 @@ const HomeFeedScreen = ({ navigation }: any) => {
             <CustomButton
               title="Compare"
               size="sm"
-              onPressFunction={() => setActiveTab('Compare')}
+              onPressFunction={() => homeController.switchTab('Compare')}
             />
           </View>
         </View>
@@ -323,181 +349,11 @@ const HomeFeedScreen = ({ navigation }: any) => {
         visible={filterSheetVisible}
         onClose={() => setFilterSheetVisible(false)}
         filters={filters}
-        onApply={updateFilters}
+        onApply={homeController.updateFilters}
         resultCount={filteredProperties.length}
       />
     </ScreenContainer>
   );
 };
-
-const styles = StyleSheet.create({
-  headerBlock: {
-    paddingHorizontal: 16,
-    paddingTop: 10,
-  },
-  topRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  greeting: {
-    fontFamily: FontFamily.bold,
-    fontSize: 24,
-  },
-  locationPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    marginTop: 4,
-  },
-  locationText: {
-    fontFamily: FontFamily.medium,
-    fontSize: 13,
-  },
-  headerActions: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  iconCircle: {
-    width: 42,
-    height: 42,
-    borderRadius: 14,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    position: 'relative',
-  },
-  notifDot: {
-    position: 'absolute',
-    top: 9,
-    right: 9,
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  },
-  searchBarRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginTop: 14,
-  },
-  fakeSearch: {
-    flex: 1,
-    height: 48,
-    borderRadius: 14,
-    borderWidth: 1,
-    paddingHorizontal: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  searchPlaceholder: {
-    fontFamily: FontFamily.regular,
-    fontSize: 14,
-    flex: 1,
-  },
-  filterButton: {
-    height: 48,
-    minWidth: 48,
-    paddingHorizontal: 12,
-    borderRadius: 14,
-    borderWidth: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 5,
-  },
-  filterCountText: {
-    fontFamily: FontFamily.bold,
-    fontSize: 12,
-  },
-  chipsScroll: {
-    gap: 8,
-    paddingTop: 12,
-  },
-  roommateBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    padding: 12,
-    borderRadius: 16,
-    borderWidth: 1,
-  },
-  bannerIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  bannerTitle: {
-    fontFamily: FontFamily.semiBold,
-    fontSize: 13,
-  },
-  bannerSub: {
-    fontFamily: FontFamily.regular,
-    fontSize: 12,
-    marginTop: 2,
-  },
-  listSection: {
-    paddingHorizontal: 16,
-    marginTop: 18,
-  },
-  sectionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  sectionTitle: {
-    fontFamily: FontFamily.bold,
-    fontSize: 17,
-  },
-  mapCanvas: {
-    borderRadius: 14,
-    borderWidth: 1,
-    padding: 12,
-    gap: 10,
-  },
-  mapPinCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    padding: 10,
-    borderRadius: 12,
-    borderWidth: 1,
-  },
-  pinTitle: {
-    fontFamily: FontFamily.semiBold,
-    fontSize: 14,
-  },
-  pinMeta: {
-    fontFamily: FontFamily.regular,
-    fontSize: 12,
-    marginTop: 2,
-  },
-  compareTray: {
-    position: 'absolute',
-    left: 16,
-    right: 16,
-    bottom: 12,
-    borderRadius: 18,
-    borderWidth: 1.5,
-    padding: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    elevation: 6,
-  },
-  trayTitle: {
-    fontFamily: FontFamily.bold,
-    fontSize: 14,
-  },
-  traySub: {
-    fontFamily: FontFamily.regular,
-    fontSize: 11,
-    marginTop: 2,
-  },
-});
 
 export default HomeFeedScreen;

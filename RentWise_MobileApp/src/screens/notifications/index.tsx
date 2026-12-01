@@ -1,10 +1,8 @@
-import React, { useState } from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import CurrentThemeProvider from '../../utils/CurrentThemeProvider';
 import { ThemeColors } from '../../styles/colors';
-import { FontFamily } from '../../styles/fonts';
-import { useAppState } from '../../context/AppStateContext';
 import { NotificationItem } from '../../types';
 import {
   AnimatedEntrance,
@@ -12,20 +10,39 @@ import {
   SelectableChip,
   StateFeedbackView,
 } from '../../components';
+import * as notificationsController from './notificationsController';
+import styles from './stylesheet';
 
 const CATEGORIES = ['All', 'Price Drops', 'Matches', 'Messages', 'Listings'] as const;
 
 const NotificationsScreen = ({ navigation }: any) => {
   const currentTheme: ThemeColors = CurrentThemeProvider();
-  const { notifications, markNotificationRead, markAllNotificationsRead } = useAppState();
+  const [notifications, setNotifications] = useState(() =>
+    notificationsController.getNotificationsState()
+  );
   const [category, setCategory] = useState<(typeof CATEGORIES)[number]>('All');
+  const [refreshing, setRefreshing] = useState(false);
+
+  useEffect(() => {
+    setNotifications(notificationsController.getNotificationsState());
+    return notificationsController.subscribeNotificationsState(setNotifications);
+  }, []);
+
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    try {
+      await notificationsController.refreshNotifications();
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   const items = notifications.filter(
     n => category === 'All' || n.category === category
   );
 
   const handleOpen = (item: NotificationItem) => {
-    markNotificationRead(item.id);
+    notificationsController.markNotificationRead(item.id);
     if (item.targetScreen === 'ListingDetail') {
       navigation.navigate('listingDetail', item.targetParams);
     } else if (item.targetScreen === 'RoommateMatching') {
@@ -41,8 +58,10 @@ const NotificationsScreen = ({ navigation }: any) => {
       subtitle="Price drops, matches & booking updates"
       onBack={() => navigation.goBack()}
       scrollable
+      refreshing={refreshing}
+      onRefresh={handleRefresh}
       rightAction={
-        <TouchableOpacity onPress={markAllNotificationsRead}>
+        <TouchableOpacity onPress={notificationsController.markAllNotificationsRead}>
           <Text style={[styles.markAll, { color: currentTheme.primary }]}>Mark all read</Text>
         </TouchableOpacity>
       }
@@ -125,57 +144,5 @@ const NotificationsScreen = ({ navigation }: any) => {
     </ScreenContainer>
   );
 };
-
-const styles = StyleSheet.create({
-  markAll: {
-    fontFamily: FontFamily.semiBold,
-    fontSize: 13,
-  },
-  chips: {
-    gap: 8,
-    paddingBottom: 14,
-  },
-  card: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    padding: 14,
-    borderRadius: 16,
-    borderWidth: 1,
-  },
-  iconBox: {
-    width: 42,
-    height: 42,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  titleRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: 8,
-  },
-  title: {
-    fontFamily: FontFamily.bold,
-    fontSize: 14,
-    flex: 1,
-  },
-  time: {
-    fontFamily: FontFamily.regular,
-    fontSize: 11,
-  },
-  body: {
-    fontFamily: FontFamily.regular,
-    fontSize: 13,
-    lineHeight: 18,
-    marginTop: 4,
-  },
-  unreadDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  },
-});
 
 export default NotificationsScreen;

@@ -1,10 +1,8 @@
-import React, { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { ScrollView, Text } from 'react-native';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import CurrentThemeProvider from '../../utils/CurrentThemeProvider';
 import { ThemeColors } from '../../styles/colors';
-import { FontFamily } from '../../styles/fonts';
-import { useAppState } from '../../context/AppStateContext';
 import {
   AnimatedEntrance,
   BadgeTag,
@@ -14,20 +12,22 @@ import {
   SelectableChip,
   StateFeedbackView,
 } from '../../components';
+import * as savedController from './savedController';
+import styles from './stylesheet';
 
 const FOLDERS = ['All', 'Top 3', 'Budget Options'];
 
 const SavedScreen = ({ navigation }: any) => {
   const currentTheme: ThemeColors = CurrentThemeProvider();
-  const {
-    properties,
-    savedIds,
-    toggleSaved,
-    compareIds,
-    toggleCompare,
-    setActiveTab,
-  } = useAppState();
+  const [state, setState] = useState(() => savedController.getSavedState());
   const [selectedFolder, setSelectedFolder] = useState('All');
+
+  useEffect(() => {
+    setState(savedController.getSavedState());
+    return savedController.subscribeSavedState(setState);
+  }, []);
+
+  const { properties, savedIds, compareIds } = state;
 
   const savedProperties = properties.filter(p => {
     if (!savedIds.includes(p.id)) return false;
@@ -35,16 +35,29 @@ const SavedScreen = ({ navigation }: any) => {
     return (p.savedFolder || 'Top 3') === selectedFolder;
   });
 
+  const canGoBack = navigation?.canGoBack?.() ?? false;
+
+  const goToTab = (tab: 'Home' | 'Compare') => {
+    savedController.switchTab(tab);
+    if (canGoBack) {
+      navigation.goBack();
+    }
+  };
+
   if (savedIds.length === 0) {
     return (
-      <ScreenContainer title="Saved" subtitle="Your curated shortlist">
+      <ScreenContainer
+        title="Saved"
+        subtitle="Your curated shortlist"
+        onBack={canGoBack ? () => navigation.goBack() : undefined}
+      >
         <StateFeedbackView
           tone="primary"
           icon={<MaterialCommunityIcons name="heart-outline" size={36} color={currentTheme.white} />}
           title="No saved properties yet"
           description="Tap the heart icon on any listing to save it here and track price drops or room availability."
           primaryActionLabel="Discover listings"
-          onPrimaryAction={() => setActiveTab('Home')}
+          onPrimaryAction={() => goToTab('Home')}
         />
       </ScreenContainer>
     );
@@ -54,12 +67,13 @@ const SavedScreen = ({ navigation }: any) => {
     <ScreenContainer
       title="Saved"
       subtitle={`${savedIds.length} shortlisted homes`}
+      onBack={canGoBack ? () => navigation.goBack() : undefined}
       scrollable
       footer={
         compareIds.length >= 2 ? (
           <CustomButton
             title={`Compare Selected (${compareIds.length})`}
-            onPressFunction={() => setActiveTab('Compare')}
+            onPressFunction={() => goToTab('Compare')}
             icon={<MaterialCommunityIcons name="scale-balance" size={18} color={currentTheme.white} />}
           />
         ) : undefined
@@ -94,9 +108,9 @@ const SavedScreen = ({ navigation }: any) => {
           <PropertyCard
             property={property}
             isSaved
-            onToggleSave={() => toggleSaved(property.id)}
+            onToggleSave={() => savedController.toggleSaved(property.id)}
             isCompared={compareIds.includes(property.id)}
-            onToggleCompare={() => toggleCompare(property.id)}
+            onToggleCompare={() => savedController.toggleCompare(property.id)}
             onPress={() => navigation.navigate('listingDetail', { propertyId: property.id })}
           />
         </AnimatedEntrance>
@@ -104,23 +118,5 @@ const SavedScreen = ({ navigation }: any) => {
     </ScreenContainer>
   );
 };
-
-const styles = StyleSheet.create({
-  folderRow: {
-    gap: 8,
-    paddingBottom: 14,
-  },
-  alertBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    marginBottom: 14,
-    flexWrap: 'wrap',
-  },
-  alertText: {
-    fontFamily: FontFamily.medium,
-    fontSize: 12,
-  },
-});
 
 export default SavedScreen;

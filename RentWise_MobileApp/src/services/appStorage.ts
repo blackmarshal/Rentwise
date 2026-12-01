@@ -1,0 +1,399 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import NetInfo, { NetInfoState } from '@react-native-community/netinfo';
+import {
+  INITIAL_CHATS,
+  INITIAL_FILTERS,
+  INITIAL_NOTIFICATIONS,
+  INITIAL_PREFERENCES,
+  INITIAL_PROPERTIES,
+  INITIAL_ROOMMATES,
+  INITIAL_TENANTS,
+  INITIAL_USER,
+} from '../data/mockData';
+import {
+  authApi,
+  bookmarkApi,
+  bookingApi,
+  chatApi,
+  getStoredToken,
+  notificationApi,
+  propertyApi,
+  roommateApi,
+  subscribeUnauthorized,
+  tenantApi,
+} from '../networking/apiClient';
+import {
+  BookingRecord,
+  ChatThread,
+  FilterState,
+  MainTabKey,
+  NetworkStatus,
+  NotificationItem,
+  OnboardingPreferences,
+  Property,
+  RoommateProfile,
+  TenantRecord,
+  UserProfile,
+} from '../types';
+
+const CACHE_KEY = '@rentwise_app_cache_v1';
+
+export interface AppCacheState {
+  networkStatus: NetworkStatus;
+  isBootstrapping: boolean;
+  isSyncing: boolean;
+  isAuthenticated: boolean;
+  lastError: string | null;
+  user: UserProfile;
+  preferences: OnboardingPreferences;
+  properties: Property[];
+  filters: FilterState;
+  searchQuery: string;
+  recentSearches: string[];
+  savedIds: string[];
+  compareIds: string[];
+  roommates: RoommateProfile[];
+  notifications: NotificationItem[];
+  chats: ChatThread[];
+  bookings: BookingRecord[];
+  activeBooking: BookingRecord | null;
+  tenants: TenantRecord[];
+  activeTab: MainTabKey;
+}
+
+const state: AppCacheState = {
+  networkStatus: 'online',
+  isBootstrapping: true,
+  isSyncing: false,
+  isAuthenticated: false,
+  lastError: null,
+  user: INITIAL_USER,
+  preferences: INITIAL_PREFERENCES,
+  properties: INITIAL_PROPERTIES,
+  filters: INITIAL_FILTERS,
+  searchQuery: '',
+  recentSearches: ['Baner, Pune', 'Within 1km of Infosys BTP', 'Balewadi High Street'],
+  savedIds: ['prop-1', 'prop-2'],
+  compareIds: ['prop-1', 'prop-2'],
+  roommates: INITIAL_ROOMMATES,
+  notifications: INITIAL_NOTIFICATIONS,
+  chats: INITIAL_CHATS,
+  bookings: [],
+  activeBooking: null,
+  tenants: INITIAL_TENANTS,
+  activeTab: 'Home',
+};
+
+type Listener = (snapshot: AppCacheState) => void;
+const listeners = new Set<Listener>();
+let initialized = false;
+let initPromise: Promise<void> | null = null;
+let prevOnline: boolean | null = null;
+
+const notify = () => {
+  const snapshot = { ...state };
+  listeners.forEach(fn => fn(snapshot));
+};
+
+export const getAppStateSnapshot = (): AppCacheState => ({ ...state });
+
+export const subscribeAppState = (fn: Listener) => {
+  listeners.add(fn);
+  return () => {
+    listeners.delete(fn);
+  };
+};
+
+const persistCache = async () => {
+  try {
+    await AsyncStorage.setItem(
+      CACHE_KEY,
+      JSON.stringify({
+        user: state.user,
+        preferences: state.preferences,
+        properties: state.properties,
+        savedIds: state.savedIds,
+        compareIds: state.compareIds,
+        recentSearches: state.recentSearches,
+        roommates: state.roommates,
+        notifications: state.notifications,
+        chats: state.chats,
+        bookings: state.bookings,
+        tenants: state.tenants,
+      })
+    );
+  } catch {
+    // ignore cache write failure
+  }
+};
+
+export const patchAppState = (patch: Partial<AppCacheState>, persist = true) => {
+  Object.assign(state, patch);
+  notify();
+  if (persist) {
+    persistCache();
+  }
+};
+
+export const setActiveMainTab = (tab: MainTabKey) => {
+  patchAppState({ activeTab: tab }, false);
+};
+
+export const clearLastError = () => {
+  patchAppState({ lastError: null }, false);
+};
+
+export const mapServerUser = (raw: any, fallback: UserProfile): UserProfile => {
+  if (!raw) return fallback;
+  const roleLabel: 'Tenant' | 'Owner' =
+    raw.role === 'owner' || raw.landlordMode ? 'Owner' : 'Tenant';
+  return {
+    ...fallback,
+    id: raw.id || raw._id || fallback.id,
+    name: raw.name || fallback.name,
+    phone: raw.phone || fallback.phone,
+    email: raw.email || fallback.email,
+    age: String(raw.age ?? fallback.age ?? '24'),
+    gender: raw.gender || fallback.gender,
+    role: roleLabel,
+    city: raw.city || fallback.city,
+    profession: raw.profession || fallback.profession,
+    bio: raw.bio ?? fallback.bio,
+    profilePhoto: raw.profilePhoto ?? fallback.profilePhoto ?? '',
+    verified: raw.verified ?? true,
+    reputationScore: raw.reputationScore ?? fallback.reputationScore,
+    roommateVisible: raw.roommateVisible ?? fallback.roommateVisible,
+    roommateVerifiedOnly: raw.roommateVerifiedOnly ?? fallback.roommateVerifiedOnly,
+    landlordMode: raw.landlordMode ?? roleLabel === 'Owner',
+    language: raw.language === 'Hindi' ? 'Hindi' : 'English',
+    notificationsEnabled: {
+      ...fallback.notificationsEnabled,
+      ...(raw.notificationsEnabled || {}),
+    },
+  };
+};
+
+export const filterPropertyList = (
+  properties: Property[],
+  filters: FilterState,
+  searchQuery: string
+): Property[] => {
+  return properties
+    .filter(p => {
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase();
+        const hit =
+          p.title.toLowerCase().includes(q) ||
+          p.locality.toLowerCase().includes(q) ||
+          p.nearestLandmark.toLowerCase().includes(q);
+        if (!hit) return false;
+      }
+      if (filters.quickChip === 'Move-in Ready' && p.moveInReadiness !== 'Immediate') return false;
+      if (filters.quickChip === 'No Deposit' && p.cost.deposit > 0) return false;
+      if (filters.quickChip === 'Food Included' && !p.foodIncluded) return false;
+      if (filters.quickChip === 'Verified Only' && !p.verified) return false;
+      if (p.cost.baseRent < filters.budgetMin || p.cost.baseRent > filters.budgetMax) return false;
+      if (filters.amenities.length > 0 && !filters.amenities.every(a => p.amenities.includes(a))) {
+        return false;
+      }
+      if (filters.foodPolicy !== 'Any') {
+        if (filters.foodPolicy === 'Included' && !p.foodIncluded) return false;
+        if (filters.foodPolicy !== 'Included' && p.foodType !== filters.foodPolicy) return false;
+      }
+      if (filters.depositTerm === 'No Deposit' && p.cost.deposit !== 0) return false;
+      if (filters.depositTerm === 'Low Deposit' && p.cost.deposit > p.cost.baseRent) return false;
+      if (filters.roomTypes.length > 0 && !filters.roomTypes.includes(p.roomType)) return false;
+      if (filters.moveInReadiness !== 'Any' && p.moveInReadiness !== filters.moveInReadiness) {
+        return false;
+      }
+      return true;
+    })
+    .sort((a, b) => b.rentScore - a.rentScore);
+};
+
+export const syncPublicProperties = async () => {
+  try {
+    const data = await propertyApi.list({ limit: 100 });
+    if (Array.isArray(data?.properties) && data.properties.length > 0) {
+      patchAppState({ properties: data.properties });
+    }
+  } catch (err: any) {
+    patchAppState({ lastError: err?.message || 'Unable to load properties' }, false);
+  }
+};
+
+export const syncAllServerData = async () => {
+  const token = await getStoredToken();
+  if (!token) {
+    patchAppState({ isAuthenticated: false }, false);
+    await syncPublicProperties();
+    return;
+  }
+
+  patchAppState({ isSyncing: true }, false);
+  try {
+    const [me, propRes, bmRes, rmRes, notifRes, chatRes, bookRes, tenRes] =
+      await Promise.allSettled([
+        authApi.me(),
+        propertyApi.list({ limit: 100 }),
+        bookmarkApi.list(),
+        roommateApi.list(),
+        notificationApi.list(),
+        chatApi.list(),
+        bookingApi.list(),
+        tenantApi.list(),
+      ]);
+
+    const patch: Partial<AppCacheState> = {};
+
+    if (me.status === 'rejected') {
+      const code = me.reason?.code;
+      if (code === 'MAINTENANCE') {
+        patch.networkStatus = 'maintenance';
+        patch.lastError = me.reason?.message || 'RentWise is under scheduled maintenance.';
+      } else if (code === 'OFFLINE' || code === 'TIMEOUT') {
+        patch.lastError = me.reason?.message || 'Cannot reach RentWise server right now.';
+      }
+    }
+    if (me.status === 'fulfilled' && me.value) {
+      patch.networkStatus = 'online';
+      patch.isAuthenticated = true;
+      patch.user = mapServerUser(me.value, state.user);
+      if (me.value.preferences) {
+        patch.preferences = { ...state.preferences, ...me.value.preferences };
+      }
+      if (Array.isArray(me.value.recentSearches)) {
+        patch.recentSearches = me.value.recentSearches;
+      }
+    }
+    if (propRes.status === 'fulfilled' && propRes.value?.properties?.length) {
+      patch.properties = propRes.value.properties;
+    }
+    if (bmRes.status === 'fulfilled' && bmRes.value) {
+      if (Array.isArray(bmRes.value.savedIds)) patch.savedIds = bmRes.value.savedIds;
+      if (Array.isArray(bmRes.value.compareIds)) patch.compareIds = bmRes.value.compareIds;
+    }
+    if (rmRes.status === 'fulfilled' && Array.isArray(rmRes.value?.roommates)) {
+      patch.roommates = rmRes.value.roommates;
+    }
+    if (notifRes.status === 'fulfilled' && Array.isArray(notifRes.value?.notifications)) {
+      patch.notifications = notifRes.value.notifications;
+    }
+    if (chatRes.status === 'fulfilled' && Array.isArray(chatRes.value?.chats)) {
+      patch.chats = chatRes.value.chats;
+    }
+    if (bookRes.status === 'fulfilled' && Array.isArray(bookRes.value?.bookings)) {
+      patch.bookings = bookRes.value.bookings;
+    }
+    if (tenRes.status === 'fulfilled' && Array.isArray(tenRes.value?.tenants)) {
+      patch.tenants = tenRes.value.tenants;
+    }
+
+    patchAppState(patch);
+  } finally {
+    patchAppState({ isSyncing: false }, false);
+  }
+};
+
+export const retryServerConnection = async (): Promise<boolean> => {
+  try {
+    const net = await NetInfo.fetch();
+    const online = Boolean(net.isConnected) && net.isInternetReachable !== false;
+    if (!online) {
+      patchAppState(
+        {
+          networkStatus: 'offline',
+          lastError: 'No active internet connection detected.',
+        },
+        false
+      );
+      return false;
+    }
+    await authApi.health();
+    patchAppState({ networkStatus: 'online', lastError: null }, false);
+    await syncAllServerData();
+    return true;
+  } catch (err: any) {
+    const patch: Partial<AppCacheState> = {
+      lastError: err?.message || 'Unable to sync right now.',
+    };
+    if (err?.code === 'MAINTENANCE') {
+      patch.networkStatus = 'maintenance';
+    } else if (err?.code === 'OFFLINE' || err?.code === 'TIMEOUT') {
+      patch.networkStatus = 'offline';
+    }
+    patchAppState(patch, false);
+    return false;
+  }
+};
+
+export const bootstrapAppStorage = async (): Promise<AppCacheState> => {
+  if (initPromise) {
+    await initPromise;
+    return getAppStateSnapshot();
+  }
+  if (initialized) {
+    return getAppStateSnapshot();
+  }
+
+  initPromise = (async () => {
+    const deriveStatus = (net: NetInfoState): NetworkStatus => {
+      const isOnline = Boolean(net.isConnected) && net.isInternetReachable !== false;
+      return isOnline ? 'online' : 'offline';
+    };
+
+    NetInfo.addEventListener(net => {
+      const nextStatus = deriveStatus(net);
+      const isOnlineNow = nextStatus === 'online';
+      patchAppState({ networkStatus: nextStatus }, false);
+      if (prevOnline === false && isOnlineNow) {
+        syncAllServerData();
+      }
+      prevOnline = isOnlineNow;
+    });
+
+    subscribeUnauthorized(() => {
+      patchAppState({ isAuthenticated: false }, false);
+    });
+
+    try {
+      const initialNet = await NetInfo.fetch();
+      const initialStatus = deriveStatus(initialNet);
+      prevOnline = initialStatus === 'online';
+      patchAppState({ networkStatus: initialStatus }, false);
+    } catch {
+      // keep default online
+    }
+
+    try {
+      const cachedRaw = await AsyncStorage.getItem(CACHE_KEY);
+      if (cachedRaw) {
+        const cached = JSON.parse(cachedRaw);
+        const restored: Partial<AppCacheState> = {};
+        if (cached.user) restored.user = cached.user;
+        if (cached.preferences) restored.preferences = cached.preferences;
+        if (Array.isArray(cached.properties) && cached.properties.length) {
+          restored.properties = cached.properties;
+        }
+        if (Array.isArray(cached.savedIds)) restored.savedIds = cached.savedIds;
+        if (Array.isArray(cached.compareIds)) restored.compareIds = cached.compareIds;
+        if (Array.isArray(cached.recentSearches)) restored.recentSearches = cached.recentSearches;
+        if (Array.isArray(cached.roommates)) restored.roommates = cached.roommates;
+        if (Array.isArray(cached.notifications)) restored.notifications = cached.notifications;
+        if (Array.isArray(cached.chats)) restored.chats = cached.chats;
+        if (Array.isArray(cached.bookings)) restored.bookings = cached.bookings;
+        if (Array.isArray(cached.tenants)) restored.tenants = cached.tenants;
+        patchAppState(restored, false);
+      }
+    } catch {
+      // ignore invalid cache
+    }
+
+    await syncAllServerData();
+    initialized = true;
+    patchAppState({ isBootstrapping: false }, false);
+  })();
+
+  await initPromise;
+  return getAppStateSnapshot();
+};

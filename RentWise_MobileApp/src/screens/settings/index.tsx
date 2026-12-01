@@ -1,31 +1,59 @@
-import React, { useContext, useState } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React, { useContext, useEffect, useState } from 'react';
+import { Text, TouchableOpacity, View } from 'react-native';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import Feather from 'react-native-vector-icons/Feather';
 import CurrentThemeProvider from '../../utils/CurrentThemeProvider';
 import { ThemeContext } from '../../utils/ThemeContext';
 import * as Colors from '../../styles/colors';
 import { ThemeColors } from '../../styles/colors';
-import { FontFamily } from '../../styles/fonts';
-import { useAppState } from '../../context/AppStateContext';
 import {
   AnimatedEntrance,
+  BadgeTag,
   CustomButton,
+  CustomInput,
   CustomModalDialog,
   CustomToggle,
   ScreenContainer,
   SectionCard,
   SelectableChip,
 } from '../../components';
+import * as settingsController from './settingsController';
+import styles from './stylesheet';
 
 const SettingsScreen = ({ navigation }: any) => {
   const currentTheme: ThemeColors = CurrentThemeProvider();
   const { setCurrentTheme } = useContext(ThemeContext);
-  const { user, updateUser } = useAppState();
+  const [state, setState] = useState(() => settingsController.getSettingsState());
   const [logoutVisible, setLogoutVisible] = useState(false);
+  const [serverInput, setServerInput] = useState(settingsController.getActiveServerUrl());
+  const [testingConn, setTestingConn] = useState(false);
+  const [connFeedback, setConnFeedback] = useState<string | null>(null);
+
+  useEffect(() => {
+    setState(settingsController.getSettingsState());
+    return settingsController.subscribeSettingsState(setState);
+  }, []);
+
+  const { user, networkStatus } = state;
 
   const toggleDarkMode = (enabled: boolean) => {
     setCurrentTheme(enabled ? Colors.darkTheme : Colors.lightTheme);
+  };
+
+  const handleTestServer = async () => {
+    setTestingConn(true);
+    setConnFeedback(null);
+    try {
+      const normalized = await settingsController.testAndSaveServerUrl(serverInput);
+      setServerInput(normalized);
+      setConnFeedback(`Server reachable at ${normalized}`);
+    } catch (err: any) {
+      setConnFeedback(
+        err?.message || `Could not reach backend at ${serverInput}. Check server & URL.`
+      );
+    } finally {
+      setTestingConn(false);
+    }
   };
 
   return (
@@ -34,6 +62,7 @@ const SettingsScreen = ({ navigation }: any) => {
       subtitle="Preferences, theme, privacy & account"
       onBack={() => navigation.goBack()}
       scrollable
+      keyboardAware
     >
       <AnimatedEntrance index={0}>
         <SectionCard title="APPEARANCE & LANGUAGE">
@@ -57,7 +86,7 @@ const SettingsScreen = ({ navigation }: any) => {
                   key={lang}
                   label={lang}
                   selected={user.language === lang}
-                  onPress={() => updateUser({ language: lang })}
+                  onPress={() => settingsController.updateUser({ language: lang })}
                 />
               ))}
             </View>
@@ -85,7 +114,7 @@ const SettingsScreen = ({ navigation }: any) => {
               <CustomToggle
                 value={(user.notificationsEnabled as any)[item.key]}
                 onValueChange={val =>
-                  updateUser({
+                  settingsController.updateUser({
                     notificationsEnabled: { ...user.notificationsEnabled, [item.key]: val },
                   })
                 }
@@ -109,7 +138,7 @@ const SettingsScreen = ({ navigation }: any) => {
             <CustomToggle
               value={user.landlordMode}
               onValueChange={val => {
-                updateUser({ landlordMode: val });
+                settingsController.updateUser({ landlordMode: val });
                 if (val) navigation.navigate('landlordDashboard');
               }}
             />
@@ -126,13 +155,53 @@ const SettingsScreen = ({ navigation }: any) => {
             </View>
             <CustomToggle
               value={user.roommateVisible}
-              onValueChange={val => updateUser({ roommateVisible: val })}
+              onValueChange={val => settingsController.updateUser({ roommateVisible: val })}
             />
           </View>
         </SectionCard>
       </AnimatedEntrance>
 
       <AnimatedEntrance index={3} style={{ marginTop: 14 }}>
+        <SectionCard
+          title="BACKEND & NETWORK"
+          rightLabel={networkStatus.toUpperCase()}
+        >
+          <View style={{ marginBottom: 8 }}>
+            <BadgeTag
+              label={
+                networkStatus === 'online'
+                  ? 'Device Online (NetInfo)'
+                  : 'Device Offline (NetInfo)'
+              }
+              tone={networkStatus === 'online' ? 'success' : 'error'}
+            />
+          </View>
+          <CustomInput
+            inputType="Text"
+            labelText="Backend Server URL (Emulator or LAN IP)"
+            placeholder="http://10.0.2.2:5000"
+            value={serverInput}
+            onChangeText={setServerInput}
+            autoCapitalize="none"
+          />
+          {connFeedback ? (
+            <Text style={[styles.connFeedback, { color: currentTheme.textSecondary }]}>
+              {connFeedback}
+            </Text>
+          ) : null}
+          <View style={{ marginTop: 10 }}>
+            <CustomButton
+              title="Save & Test Connection"
+              variant="outline"
+              size="sm"
+              isLoading={testingConn}
+              onPressFunction={handleTestServer}
+            />
+          </View>
+        </SectionCard>
+      </AnimatedEntrance>
+
+      <AnimatedEntrance index={4} style={{ marginTop: 14 }}>
         <SectionCard title="SYSTEM STATES & EDGE PREVIEWS">
           <View style={styles.systemLinks}>
             {[
@@ -157,7 +226,7 @@ const SettingsScreen = ({ navigation }: any) => {
         </SectionCard>
       </AnimatedEntrance>
 
-      <AnimatedEntrance index={4} style={{ marginTop: 18 }}>
+      <AnimatedEntrance index={5} style={{ marginTop: 18 }}>
         <CustomButton
           title="Sign Out"
           variant="danger"
@@ -169,8 +238,9 @@ const SettingsScreen = ({ navigation }: any) => {
       <CustomModalDialog
         visible={logoutVisible}
         onClose={() => setLogoutVisible(false)}
-        onConfirm={() => {
+        onConfirm={async () => {
           setLogoutVisible(false);
+          await settingsController.signOut();
           navigation.reset({ index: 0, routes: [{ name: 'login' }] });
         }}
         title="Sign out of RentWise?"
@@ -183,33 +253,5 @@ const SettingsScreen = ({ navigation }: any) => {
     </ScreenContainer>
   );
 };
-
-const styles = StyleSheet.create({
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-  },
-  title: {
-    fontFamily: FontFamily.semiBold,
-    fontSize: 14,
-  },
-  sub: {
-    fontFamily: FontFamily.regular,
-    fontSize: 12,
-    marginTop: 2,
-  },
-  systemLinks: {},
-  linkRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-  },
-});
 
 export default SettingsScreen;

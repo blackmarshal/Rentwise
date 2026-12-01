@@ -1,11 +1,9 @@
 import React, { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import Fontisto from 'react-native-vector-icons/Fontisto';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import CurrentThemeProvider from '../../utils/CurrentThemeProvider';
 import { ThemeColors } from '../../styles/colors';
-import { FontFamily } from '../../styles/fonts';
-import { useAppState } from '../../context/AppStateContext';
 import {
   AnimatedEntrance,
   BadgeTag,
@@ -13,18 +11,50 @@ import {
   CustomInput,
   ScreenContainer,
 } from '../../components';
+import * as loginController from './loginController';
+import styles from './stylesheet';
 
 const LoginScreen = ({ navigation }: any) => {
   const currentTheme: ThemeColors = CurrentThemeProvider();
-  const { user, updateUser } = useAppState();
-  const [phone, setPhone] = useState(user.phone || '');
+  const [phone, setPhone] = useState(loginController.getInitialPhone());
+  const [sending, setSending] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const isPhoneValid = /^[6-9]\d{9}$/.test(phone.trim());
 
-  const handleSendOtp = () => {
+  const handleSendOtp = async () => {
     if (!isPhoneValid) return;
-    updateUser({ phone: phone.trim() });
-    navigation.navigate('otpVerify', { phone: `+91 ${phone.trim()}`, nextRoute: 'mainTabs' });
+    setErrorMsg(null);
+    setSending(true);
+    try {
+      const cleanPhone = phone.trim();
+      await loginController.savePhoneLocally(cleanPhone);
+      const res = await loginController.sendOtpCode(cleanPhone, 'login');
+      navigation.navigate('otpVerify', {
+        phone: `+91 ${cleanPhone}`,
+        rawPhone: cleanPhone,
+        devOtp: res.devOtp,
+        nextRoute: 'mainTabs',
+      });
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Unable to send OTP. Check your server connection.');
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const handleGoogle = async () => {
+    setErrorMsg(null);
+    setGoogleLoading(true);
+    try {
+      await loginController.signInWithGoogle();
+      navigation.replace('mainTabs');
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Google sign-in failed. Please retry.');
+    } finally {
+      setGoogleLoading(false);
+    }
   };
 
   return (
@@ -36,7 +66,8 @@ const LoginScreen = ({ navigation }: any) => {
         <View style={styles.footer}>
           <CustomButton
             title="Send OTP"
-            disabled={!isPhoneValid}
+            isLoading={sending}
+            disabled={!isPhoneValid || sending}
             onPressFunction={handleSendOtp}
           />
           <View style={styles.signupRow}>
@@ -75,7 +106,10 @@ const LoginScreen = ({ navigation }: any) => {
           placeholder="10-digit mobile number"
           keyboardType="phone-pad"
           value={phone}
-          onChangeText={text => setPhone(text.replace(/[^0-9]/g, '').slice(0, 10))}
+          onChangeText={text => {
+            setErrorMsg(null);
+            setPhone(text.replace(/[^0-9]/g, '').slice(0, 10));
+          }}
         />
         <View style={styles.infoNote}>
           <BadgeTag
@@ -85,6 +119,12 @@ const LoginScreen = ({ navigation }: any) => {
           />
         </View>
       </AnimatedEntrance>
+
+      {errorMsg ? (
+        <View style={[styles.errorBanner, { backgroundColor: currentTheme.errorSoft, borderColor: currentTheme.error }]}>
+          <Text style={[styles.errorText, { color: currentTheme.error }]}>{errorMsg}</Text>
+        </View>
+      ) : null}
 
       <AnimatedEntrance index={3} style={styles.dividerRow}>
         <View style={[styles.line, { backgroundColor: currentTheme.border }]} />
@@ -96,69 +136,13 @@ const LoginScreen = ({ navigation }: any) => {
         <CustomButton
           title="Continue With Google"
           variant="outline"
-          onPressFunction={() => navigation.replace('mainTabs')}
+          isLoading={googleLoading}
+          onPressFunction={handleGoogle}
           icon={<Fontisto name="google" color={currentTheme.primary} size={18} />}
         />
       </AnimatedEntrance>
     </ScreenContainer>
   );
 };
-
-const styles = StyleSheet.create({
-  topBadge: {
-    marginTop: 18,
-    marginBottom: 14,
-  },
-  iconBox: {
-    width: 60,
-    height: 60,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  title: {
-    fontFamily: FontFamily.bold,
-    fontSize: 30,
-  },
-  subTitle: {
-    fontFamily: FontFamily.regular,
-    fontSize: 15,
-    lineHeight: 22,
-    marginTop: 6,
-  },
-  infoNote: {
-    marginTop: 12,
-  },
-  dividerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginVertical: 24,
-    gap: 12,
-  },
-  line: {
-    flex: 1,
-    height: 1,
-  },
-  orText: {
-    fontFamily: FontFamily.medium,
-    fontSize: 13,
-  },
-  footer: {
-    gap: 12,
-  },
-  signupRow: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  signupPrompt: {
-    fontFamily: FontFamily.regular,
-    fontSize: 14,
-  },
-  signupLink: {
-    fontFamily: FontFamily.bold,
-    fontSize: 14,
-  },
-});
 
 export default LoginScreen;

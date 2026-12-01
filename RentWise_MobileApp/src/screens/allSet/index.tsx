@@ -2,7 +2,6 @@ import React from 'react';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import CurrentThemeProvider from '../../utils/CurrentThemeProvider';
 import { ThemeColors } from '../../styles/colors';
-import { useAppState } from '../../context/AppStateContext';
 import {
   InfoRow,
   ScreenContainer,
@@ -10,10 +9,11 @@ import {
   StateFeedbackView,
   formatINR,
 } from '../../components';
+import * as allSetController from './allSetController';
 
 const AllSetScreen = ({ navigation }: any) => {
   const currentTheme: ThemeColors = CurrentThemeProvider();
-  const { preferences, filteredProperties } = useAppState();
+  const { preferences, matchCount } = allSetController.getSetupSummary();
 
   return (
     <ScreenContainer surfaceBackground>
@@ -21,7 +21,7 @@ const AllSetScreen = ({ navigation }: any) => {
         tone="success"
         icon={<MaterialCommunityIcons name="check" size={42} color={currentTheme.white} />}
         title="You're in!"
-        description={`${filteredProperties.length} verified listings match your preferences in ${preferences.targetArea}`}
+        description={`${matchCount} verified listings match your preferences in ${preferences.targetArea}`}
         primaryActionLabel="Explore listings"
         onPrimaryAction={() => navigation.replace('mainTabs')}
         secondaryActionLabel="Complete my profile"
@@ -39,7 +39,7 @@ const AllSetScreen = ({ navigation }: any) => {
           />
           <InfoRow
             label="Matches"
-            value={`${filteredProperties.length} found`}
+            value={`${matchCount} found`}
             valueColor={currentTheme.success}
             showDivider={false}
           />

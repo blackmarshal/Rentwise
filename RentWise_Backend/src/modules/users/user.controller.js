@@ -1,205 +1,127 @@
-import {
-    comparePassword,
-    hashPassword,
-} from "../../utils/bcrypt.js";
+import { comparePassword, hashPassword } from "../../utils/bcrypt.js";
 import { successResponse } from "../../utils/response.js";
+import { AppError } from "../../utils/errors.js";
+import { sanitizeUser, userRepo } from "../auth/auth.service.js";
 
-export const updateProfile = async (
-    req,
-    res,
-    next
-) => {
-    try {
-        const updatedUser =
-            await User.findByIdAndUpdate(
-                req.user.id,
-                {
-                    name: req.body.name,
-
-                    bio: req.body.bio,
-
-                    gender: req.body.gender,
-
-                    occupation:
-                        req.body.occupation,
-
-                    dateOfBirth:
-                        req.body.dateOfBirth,
-                },
-                {
-                    new: true,
-                }
-            ).select("-password");
-
-        return successResponse(
-            res,
-            "Profile updated successfully",
-            updatedUser
-        );
-    } catch (error) {
-        next(error);
-    }
+const pickDefined = (obj, keys) => {
+  const out = {};
+  keys.forEach((k) => {
+    if (obj[k] !== undefined) out[k] = obj[k];
+  });
+  return out;
 };
 
-export const updatePreferences =
-    async (
-        req,
-        res,
-        next
-    ) => {
-        try {
-            const updatedUser =
-                await User.findByIdAndUpdate(
-                    req.user.id,
-                    {
-                        preferredCity:
-                            req.body.preferredCity,
+export const getProfile = async (req, res, next) => {
+  try {
+    const user = await userRepo.findById(req.user.id);
+    if (!user) throw new AppError("User not found", 404, "USER_NOT_FOUND");
+    return successResponse(res, "Profile fetched", sanitizeUser(user));
+  } catch (error) {
+    next(error);
+  }
+};
 
-                        preferredArea:
-                            req.body.preferredArea,
+export const updateProfile = async (req, res, next) => {
+  try {
+    const allowed = pickDefined(req.body, [
+      "name",
+      "bio",
+      "age",
+      "gender",
+      "city",
+      "profession",
+      "profilePhoto",
+      "roommateVisible",
+      "roommateVerifiedOnly",
+      "landlordMode",
+      "language",
+      "notificationsEnabled",
+      "recentSearches",
+      "isProfileCompleted",
+    ]);
 
-                        budgetMin:
-                            req.body.budgetMin,
+    if (req.body.role) {
+      const roleLower = String(req.body.role).toLowerCase() === "owner" ? "owner" : "tenant";
+      allowed.role = roleLower;
+      if (allowed.landlordMode === undefined) {
+        allowed.landlordMode = roleLower === "owner";
+      }
+    }
 
-                        budgetMax:
-                            req.body.budgetMax,
+    const updatedUser = await userRepo.updateById(req.user.id, allowed);
+    if (!updatedUser) throw new AppError("User not found", 404, "USER_NOT_FOUND");
 
-                        roomType:
-                            req.body.roomType,
+    return successResponse(res, "Profile updated successfully", sanitizeUser(updatedUser));
+  } catch (error) {
+    next(error);
+  }
+};
 
-                        moveInDate:
-                            req.body.moveInDate,
-                    },
-                    {
-                        new: true,
-                    }
-                ).select("-password");
+export const updatePreferences = async (req, res, next) => {
+  try {
+    const existing = await userRepo.findById(req.user.id);
+    if (!existing) throw new AppError("User not found", 404, "USER_NOT_FOUND");
 
-            return successResponse(
-                res,
-                "Preferences updated successfully",
-                updatedUser
-            );
-        } catch (error) {
-            next(error);
-        }
+    const nextPrefs = {
+      ...(existing.preferences || {}),
+      ...pickDefined(req.body, [
+        "targetArea",
+        "commuteRadiusKm",
+        "budgetMin",
+        "budgetMax",
+        "roomTypes",
+        "sleepSchedule",
+        "diet",
+        "workMode",
+        "cleanliness",
+        "socialStyle",
+        "locationPermission",
+        "notificationPermission",
+      ]),
     };
 
-export const updateLifestyle =
-    async (
-        req,
-        res,
-        next
-    ) => {
-        try {
-            const updatedUser =
-                await User.findByIdAndUpdate(
-                    req.user.id,
-                    {
-                        foodPreference:
-                            req.body.foodPreference,
+    const updatedUser = await userRepo.updateById(req.user.id, {
+      preferences: nextPrefs,
+      isProfileCompleted: true,
+    });
 
-                        sleepSchedule:
-                            req.body.sleepSchedule,
+    return successResponse(
+      res,
+      "Preferences updated successfully",
+      sanitizeUser(updatedUser)
+    );
+  } catch (error) {
+    next(error);
+  }
+};
 
-                        workMode:
-                            req.body.workMode,
+export const changePassword = async (req, res, next) => {
+  try {
+    const user = await userRepo.findById(req.user.id);
+    if (!user) throw new AppError("User not found", 404, "USER_NOT_FOUND");
 
-                        cleanliness:
-                            req.body.cleanliness,
+    const isMatched = await comparePassword(req.body.currentPassword || "", user.password);
+    if (!isMatched) {
+      throw new AppError("Current password incorrect", 400, "INVALID_PASSWORD");
+    }
 
-                        smoking:
-                            req.body.smoking,
+    const hashedPassword = await hashPassword(req.body.newPassword);
+    await userRepo.updateById(req.user.id, { password: hashedPassword });
+    return successResponse(res, "Password updated successfully");
+  } catch (error) {
+    next(error);
+  }
+};
 
-                        drinking:
-                            req.body.drinking,
-
-                        pets: req.body.pets,
-
-                        socialHabits:
-                            req.body.socialHabits,
-                    },
-                    {
-                        new: true,
-                    }
-                ).select("-password");
-
-            return successResponse(
-                res,
-                "Lifestyle updated successfully",
-                updatedUser
-            );
-        } catch (error) {
-            next(error);
-        }
-    };
-
-
-export const changePassword =
-    async (
-        req,
-        res,
-        next
-    ) => {
-        try {
-            const user =
-                await User.findById(
-                    req.user.id
-                );
-
-            const isMatched =
-                await comparePassword(
-                    req.body.currentPassword,
-                    user.password
-                );
-
-            if (!isMatched) {
-                throw new Error(
-                    "Current password incorrect"
-                );
-            }
-
-            const hashedPassword =
-                await hashPassword(
-                    req.body.newPassword
-                );
-
-            user.password =
-                hashedPassword;
-
-            await user.save();
-
-            return successResponse(
-                res,
-                "Password updated successfully"
-            );
-        } catch (error) {
-            next(error);
-        }
-    };
-
-export const updateDeviceToken =
-    async (
-        req,
-        res,
-        next
-    ) => {
-        try {
-            await User.findByIdAndUpdate(
-                req.user.id,
-                {
-                    $addToSet: {
-                        deviceTokens:
-                            req.body.deviceToken,
-                    },
-                }
-            );
-
-            return successResponse(
-                res,
-                "Device token updated"
-            );
-        } catch (error) {
-            next(error);
-        }
-    };
+export const updateDeviceToken = async (req, res, next) => {
+  try {
+    const user = await userRepo.findById(req.user.id);
+    if (!user) throw new AppError("User not found", 404, "USER_NOT_FOUND");
+    const token = req.body.deviceToken;
+    const tokens = Array.from(new Set([...(user.deviceTokens || []), token].filter(Boolean)));
+    await userRepo.updateById(req.user.id, { deviceTokens: tokens });
+    return successResponse(res, "Device token updated");
+  } catch (error) {
+    next(error);
+  }
+};
