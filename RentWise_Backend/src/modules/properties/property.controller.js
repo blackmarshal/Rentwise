@@ -13,7 +13,7 @@ export const createProperty = async (req, res, next) => {
 export const updateProperty = async (req, res, next) => {
   try {
     const id = req.params.id || req.body.propertyId || req.body.id;
-    const data = await propertyService.updateProperty(id, req.body);
+    const data = await propertyService.updateProperty(id, req.body, req.user);
     return successResponse(res, "Property updated successfully", data);
   } catch (error) {
     next(error);
@@ -23,7 +23,7 @@ export const updateProperty = async (req, res, next) => {
 export const deleteProperty = async (req, res, next) => {
   try {
     const id = req.params.id || req.body.propertyId;
-    const data = await propertyService.deleteProperty(id);
+    const data = await propertyService.deleteProperty(id, req.user);
     return successResponse(res, "Property deleted successfully", data);
   } catch (error) {
     next(error);

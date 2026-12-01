@@ -12,7 +12,7 @@ const verificationRouter = express.Router();
 
 verificationRouter.post("/submit", protect, submitVerification);
 verificationRouter.get("/status/:targetType/:targetId", protect, getVerificationStatus);
-verificationRouter.get("/queue", protect, listVerificationQueue);
+verificationRouter.get("/queue", protect, requireAdmin, listVerificationQueue);
 verificationRouter.post("/:id/review", protect, requireAdmin, reviewVerification);
 
 export default verificationRouter;

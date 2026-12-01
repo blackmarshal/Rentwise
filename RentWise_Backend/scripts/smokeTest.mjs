@@ -3,7 +3,7 @@ import fs from "fs";
 import path from "path";
 import assert from "assert";
 import app from "../src/app.js";
-import connectDB from "../src/database/mongo.js";
+import connectDB, { disconnectDB } from "../src/database/mongo.js";
 import { seedDatabase } from "../src/database/seed.js";
 import { generateToken } from "../src/utils/jwt.js";
 
@@ -226,7 +226,8 @@ const run = async () => {
 
     console.log("ALL BACKEND SMOKE TESTS PASSED!");
   } finally {
-    server.close();
+    await new Promise((resolve) => server.close(() => resolve()));
+    await disconnectDB();
   }
 };
 

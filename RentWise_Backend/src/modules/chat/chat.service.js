@@ -38,14 +38,20 @@ export const normalizeThread = (raw) => {
 };
 
 const getAccessibleThreads = async (userId, { includeArchived = false } = {}) => {
-  const all = await chatRepo.find({}, { sort: { updatedAt: -1 } });
+  const uid = String(userId);
+  const filter = {
+    isDeleted: { $ne: true },
+    ...(includeArchived ? {} : { isArchived: { $ne: true } }),
+    $or: [{ userId: "global" }, { userId: uid }, { userId: { $exists: false } }],
+  };
+  const all = await chatRepo.find(filter, { sort: { updatedAt: -1 } });
   return all
     .map(normalizeThread)
     .filter(
       (c) =>
         !c.isDeleted &&
         (includeArchived || !c.isArchived) &&
-        (!c.userId || c.userId === "global" || String(c.userId) === String(userId))
+        (!c.userId || c.userId === "global" || String(c.userId) === uid)
     )
     .sort((a, b) => Number(b.isPinned) - Number(a.isPinned));
 };
@@ -196,7 +202,11 @@ const sendMessage = async (threadId, userId, body = {}) => {
   const normalized = normalizeThread(updated);
   const io = getIO();
   if (io) {
-    io.emit("chat:message", { threadId: thread.id, message, thread: normalized });
+    const payload = { threadId: thread.id, message, thread: normalized };
+    io.to(`thread:${thread.id}`).emit("chat:message", payload);
+    if (thread.userId && thread.userId !== "global") {
+      io.to(`user:${thread.userId}`).emit("chat:message", payload);
+    }
   }
 
   return { thread: normalized, message };

@@ -1,8 +1,8 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  FlatList,
   RefreshControl,
-  ScrollView,
   Text,
   TextInput,
   TouchableOpacity,
@@ -135,6 +135,125 @@ const ChatListScreen = ({ navigation, isTab = false }: any) => {
     }
   };
 
+  const renderThreadItem = useCallback(
+    ({ item: thread, index: idx }: { item: ChatThread; index: number }) => {
+      const hasUnread = thread.unreadCount > 0;
+      const isHighlightedAvatar = idx === 0 && hasUnread;
+
+      return (
+        <AnimatedEntrance index={idx}>
+          <TouchableOpacity
+            activeOpacity={0.78}
+            onPress={() => {
+              chatListController.markThreadRead(thread.id);
+              navigation.navigate('chatRoom', { threadId: thread.id });
+            }}
+            onLongPress={() => setSelectedThread(thread)}
+            style={[
+              styles.threadRow,
+              { borderBottomColor: currentTheme.border },
+              idx === visibleChats.length - 1 && { borderBottomWidth: 0 },
+            ]}
+          >
+            <View
+              style={[
+                styles.avatarCircle,
+                {
+                  backgroundColor: isHighlightedAvatar
+                    ? currentTheme.primary
+                    : currentTheme.primarySoft,
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.avatarInitial,
+                  {
+                    color: isHighlightedAvatar
+                      ? currentTheme.white
+                      : currentTheme.primary,
+                  },
+                ]}
+              >
+                {getInitial(thread.name)}
+              </Text>
+            </View>
+
+            <View style={styles.rowBody}>
+              <View style={styles.rowTop}>
+                <View style={styles.nameWrap}>
+                  <Text
+                    style={[styles.name, { color: currentTheme.textPrimary }]}
+                    numberOfLines={1}
+                  >
+                    {thread.name}
+                  </Text>
+                  {thread.isPinned ? (
+                    <MaterialCommunityIcons
+                      name="pin"
+                      size={13}
+                      color={currentTheme.primary}
+                    />
+                  ) : null}
+                </View>
+                <Text
+                  style={[
+                    styles.time,
+                    {
+                      color: hasUnread
+                        ? currentTheme.primary
+                        : currentTheme.textSecondary,
+                      fontFamily: hasUnread ? FontFamily.semiBold : FontFamily.regular,
+                    },
+                  ]}
+                >
+                  {thread.lastTimestamp}
+                </Text>
+              </View>
+
+              <Text
+                style={[styles.roleLine, { color: currentTheme.textSecondary }]}
+                numberOfLines={1}
+              >
+                {getSubtitleText(thread)}
+              </Text>
+
+              <View style={styles.previewRow}>
+                <Text
+                  style={[
+                    styles.preview,
+                    {
+                      color: hasUnread
+                        ? currentTheme.textPrimary
+                        : currentTheme.textSecondary,
+                    },
+                  ]}
+                  numberOfLines={2}
+                >
+                  {getPreviewText(thread)}
+                </Text>
+
+                {hasUnread ? (
+                  <View
+                    style={[
+                      styles.unreadBadge,
+                      { backgroundColor: currentTheme.primary },
+                    ]}
+                  >
+                    <Text style={[styles.unreadText, { color: currentTheme.white }]}>
+                      {thread.unreadCount}
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+            </View>
+          </TouchableOpacity>
+        </AnimatedEntrance>
+      );
+    },
+    [currentTheme, navigation, visibleChats.length]
+  );
+
   return (
     <ScreenContainer surfaceBackground={false}>
       <View style={styles.header}>
@@ -242,10 +361,17 @@ const ChatListScreen = ({ navigation, isTab = false }: any) => {
         })}
       </View>
 
-      <ScrollView
+      <FlatList
+        data={visibleChats}
+        keyExtractor={item => item.id}
+        renderItem={renderThreadItem}
         showsVerticalScrollIndicator={false}
         style={{ flex: 1 }}
         contentContainerStyle={styles.listContent}
+        initialNumToRender={10}
+        maxToRenderPerBatch={8}
+        windowSize={5}
+        removeClippedSubviews
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -254,8 +380,7 @@ const ChatListScreen = ({ navigation, isTab = false }: any) => {
             colors={[currentTheme.primary]}
           />
         }
-      >
-        {visibleChats.length === 0 ? (
+        ListEmptyComponent={
           <StateFeedbackView
             tone="primary"
             icon={<Feather name="message-circle" size={32} color={currentTheme.white} />}
@@ -281,126 +406,8 @@ const ChatListScreen = ({ navigation, isTab = false }: any) => {
               }
             }}
           />
-        ) : (
-          <View>
-            {visibleChats.map((thread, idx) => {
-              const hasUnread = thread.unreadCount > 0;
-              const isHighlightedAvatar = idx === 0 && hasUnread;
-
-              return (
-                <AnimatedEntrance key={thread.id} index={idx}>
-                  <TouchableOpacity
-                    activeOpacity={0.78}
-                    onPress={() => {
-                      chatListController.markThreadRead(thread.id);
-                      navigation.navigate('chatRoom', { threadId: thread.id });
-                    }}
-                    onLongPress={() => setSelectedThread(thread)}
-                    style={[
-                      styles.threadRow,
-                      { borderBottomColor: currentTheme.border },
-                      idx === visibleChats.length - 1 && { borderBottomWidth: 0 },
-                    ]}
-                  >
-                    <View
-                      style={[
-                        styles.avatarCircle,
-                        {
-                          backgroundColor: isHighlightedAvatar
-                            ? currentTheme.primary
-                            : currentTheme.primarySoft,
-                        },
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.avatarInitial,
-                          {
-                            color: isHighlightedAvatar
-                              ? currentTheme.white
-                              : currentTheme.primary,
-                          },
-                        ]}
-                      >
-                        {getInitial(thread.name)}
-                      </Text>
-                    </View>
-
-                    <View style={styles.rowBody}>
-                      <View style={styles.rowTop}>
-                        <View style={styles.nameWrap}>
-                          <Text
-                            style={[styles.name, { color: currentTheme.textPrimary }]}
-                            numberOfLines={1}
-                          >
-                            {thread.name}
-                          </Text>
-                          {thread.isPinned ? (
-                            <MaterialCommunityIcons
-                              name="pin"
-                              size={13}
-                              color={currentTheme.primary}
-                            />
-                          ) : null}
-                        </View>
-                        <Text
-                          style={[
-                            styles.time,
-                            {
-                              color: hasUnread
-                                ? currentTheme.primary
-                                : currentTheme.textSecondary,
-                              fontFamily: hasUnread ? FontFamily.semiBold : FontFamily.regular,
-                            },
-                          ]}
-                        >
-                          {thread.lastTimestamp}
-                        </Text>
-                      </View>
-
-                      <Text
-                        style={[styles.roleLine, { color: currentTheme.textSecondary }]}
-                        numberOfLines={1}
-                      >
-                        {getSubtitleText(thread)}
-                      </Text>
-
-                      <View style={styles.previewRow}>
-                        <Text
-                          style={[
-                            styles.preview,
-                            {
-                              color: hasUnread
-                                ? currentTheme.textPrimary
-                                : currentTheme.textSecondary,
-                            },
-                          ]}
-                          numberOfLines={2}
-                        >
-                          {getPreviewText(thread)}
-                        </Text>
-
-                        {hasUnread ? (
-                          <View
-                            style={[
-                              styles.unreadBadge,
-                              { backgroundColor: currentTheme.primary },
-                            ]}
-                          >
-                            <Text style={[styles.unreadText, { color: currentTheme.white }]}>
-                              {thread.unreadCount}
-                            </Text>
-                          </View>
-                        ) : null}
-                      </View>
-                    </View>
-                  </TouchableOpacity>
-                </AnimatedEntrance>
-              );
-            })}
-          </View>
-        )}
-      </ScrollView>
+        }
+      />
 
       <View
         style={[

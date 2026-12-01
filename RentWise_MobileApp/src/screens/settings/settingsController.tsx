@@ -48,7 +48,8 @@ export const updateUser = async (patch: Partial<UserProfile>) => {
 
 export const testAndSaveServerUrl = async (serverInput: string): Promise<string> => {
   const normalized = await setCustomServerUrl(serverInput);
-  const reachable = await probeServerHealth(normalized, 3500);
+  const timeout = normalized.startsWith('https://') ? 45000 : 3500;
+  const reachable = await probeServerHealth(normalized, timeout);
   if (!reachable) {
     throw new Error(`Could not reach backend at ${normalized}. Check server & URL.`);
   }

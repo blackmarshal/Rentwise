@@ -17,7 +17,18 @@ const listMyAgreements = async (userId) => {
   return { agreements };
 };
 
-const getAgreementById = async (idOrBookingId) => {
+const assertAgreementAccess = async (agreement, actor) => {
+  if (!actor) return;
+  if (actor.role === "admin") return;
+  if (String(agreement.userId) === String(actor.id)) return;
+  if (agreement.propertyId) {
+    const prop = await propertyRepo.findById(agreement.propertyId);
+    if (prop && String(prop.ownerId) === String(actor.id)) return;
+  }
+  throw new AppError("Access denied", 403, "FORBIDDEN");
+};
+
+const getAgreementById = async (idOrBookingId, actor) => {
   let agreement = await agreementRepo.findById(idOrBookingId);
   if (!agreement) {
     agreement = await agreementRepo.findOne({ bookingId: String(idOrBookingId) });
@@ -49,10 +60,11 @@ const getAgreementById = async (idOrBookingId) => {
       status: booking.agreementSigned ? "signed" : "draft",
     };
   }
+  await assertAgreementAccess(agreement, actor);
   return agreement;
 };
 
-const signAgreement = async (userId, body, ipAddress = "127.0.0.1") => {
+const signAgreement = async (userId, body, ipAddress = "127.0.0.1", actor = null) => {
   const { bookingId, signatureText, policeVerificationRequested } = body;
   if (!bookingId) throw new AppError("bookingId is required", 400, "VALIDATION_ERROR");
   if (!signatureText || !String(signatureText).trim()) {
@@ -61,6 +73,12 @@ const signAgreement = async (userId, body, ipAddress = "127.0.0.1") => {
 
   const booking = await bookingRepo.findById(bookingId);
   if (!booking) throw new AppError("Booking not found", 404, "BOOKING_NOT_FOUND");
+  if (
+    actor?.role !== "admin" &&
+    String(booking.userId) !== String(userId)
+  ) {
+    throw new AppError("Access denied", 403, "FORBIDDEN");
+  }
 
   const property = await propertyRepo.findById(booking.propertyId);
   const user = await userRepo.findById(userId);
@@ -135,8 +153,8 @@ const signAgreement = async (userId, body, ipAddress = "127.0.0.1") => {
   return { agreement, booking: updatedBooking };
 };
 
-const downloadAgreement = async (idOrBookingId) => {
-  const agreement = await getAgreementById(idOrBookingId);
+const downloadAgreement = async (idOrBookingId, actor) => {
+  const agreement = await getAgreementById(idOrBookingId, actor);
   return generateAgreementDocument(agreement);
 };
 

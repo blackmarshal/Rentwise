@@ -22,7 +22,7 @@ const OtpVerifyScreen = ({ navigation, route }: any) => {
   const pendingUser = route?.params?.pendingUser || {};
 
   const [otp, setOtp] = useState('');
-  const [devOtp, setDevOtp] = useState<string>(route?.params?.devOtp || '374912');
+  const [devOtp, setDevOtp] = useState<string | null>(route?.params?.devOtp || null);
   const [secondsLeft, setSecondsLeft] = useState(28);
   const [verifying, setVerifying] = useState(false);
   const [resending, setResending] = useState(false);
@@ -61,7 +61,7 @@ const OtpVerifyScreen = ({ navigation, route }: any) => {
     setResending(true);
     try {
       const res = await otpVerifyController.sendOtpCode(rawPhone, 'login');
-      if (res.devOtp) setDevOtp(res.devOtp);
+      setDevOtp(res.devOtp || null);
       setSecondsLeft(30);
     } catch (err: any) {
       setErrorMsg(err?.message || 'Unable to resend OTP.');
@@ -142,32 +142,34 @@ const OtpVerifyScreen = ({ navigation, route }: any) => {
         ) : null}
       </AnimatedEntrance>
 
-      <AnimatedEntrance index={4}>
-        <TouchableOpacity
-          activeOpacity={0.85}
-          onPress={() => {
-            setOtp(devOtp);
-            handleVerify(devOtp);
-          }}
-          style={[
-            styles.autoReadBanner,
-            {
-              backgroundColor: currentTheme.primarySoft,
-              borderColor: currentTheme.primary,
-            },
-          ]}
-        >
-          <MaterialCommunityIcons name="cellphone-message" size={20} color={currentTheme.primary} />
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.autoTitle, { color: currentTheme.textPrimary }]}>
-              Auto-read ready — tap to fill OTP ({devOtp})
-            </Text>
-            <Text style={[styles.autoSub, { color: currentTheme.textSecondary }]}>
-              Verifies directly against the RentWise auth server
-            </Text>
-          </View>
-        </TouchableOpacity>
-      </AnimatedEntrance>
+      {devOtp ? (
+        <AnimatedEntrance index={4}>
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() => {
+              setOtp(devOtp);
+              handleVerify(devOtp);
+            }}
+            style={[
+              styles.autoReadBanner,
+              {
+                backgroundColor: currentTheme.primarySoft,
+                borderColor: currentTheme.primary,
+              },
+            ]}
+          >
+            <MaterialCommunityIcons name="cellphone-message" size={20} color={currentTheme.primary} />
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.autoTitle, { color: currentTheme.textPrimary }]}>
+                Auto-read ready — tap to fill OTP ({devOtp})
+              </Text>
+              <Text style={[styles.autoSub, { color: currentTheme.textSecondary }]}>
+                Verifies directly against the RentWise auth server
+              </Text>
+            </View>
+          </TouchableOpacity>
+        </AnimatedEntrance>
+      ) : null}
     </ScreenContainer>
   );
 };

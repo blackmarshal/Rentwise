@@ -1,6 +1,7 @@
 import express from "express";
 import { ENV } from "../config/env.js";
-import { getDbMode } from "../database/mongo.js";
+import { getDbMode, isMongoConnected, pingDb } from "../database/mongo.js";
+import { authRateLimiter } from "../middlewares/rateLimit.middleware.js";
 import authRoutes from "../modules/auth/auth.route.js";
 import userRouter from "../modules/users/user.route.js";
 import propertyRouter from "../modules/properties/property.route.js";
@@ -23,7 +24,7 @@ import complaintRouter from "../modules/complaints/complaint.route.js";
 
 const router = express.Router();
 
-router.get("/health", (req, res) => {
+router.get("/health", async (req, res) => {
   if (ENV.MAINTENANCE_MODE) {
     return res.status(503).json({
       success: false,
@@ -33,12 +34,46 @@ router.get("/health", (req, res) => {
       timestamp: new Date().toISOString(),
     });
   }
+
+  const dbHealthy = await pingDb();
+  if (!dbHealthy) {
+    return res.status(503).json({
+      success: false,
+      code: "DB_UNAVAILABLE",
+      status: "degraded",
+      dbMode: getDbMode(),
+      dbConnected: isMongoConnected(),
+      message: "Database connection is currently unavailable.",
+      timestamp: new Date().toISOString(),
+    });
+  }
+
   return res.json({
     success: true,
     status: "ok",
     maintenance: false,
+    environment: ENV.NODE_ENV,
     dbMode: getDbMode(),
+    dbConnected: isMongoConnected(),
+    uptimeSeconds: Math.round(process.uptime()),
     timestamp: new Date().toISOString(),
+  });
+});
+
+router.get("/health/ready", async (req, res) => {
+  const dbHealthy = await pingDb();
+  if (ENV.MAINTENANCE_MODE || !dbHealthy) {
+    return res.status(503).json({
+      success: false,
+      ready: false,
+      maintenance: ENV.MAINTENANCE_MODE,
+      dbConnected: isMongoConnected(),
+    });
+  }
+  return res.json({
+    success: true,
+    ready: true,
+    dbMode: getDbMode(),
   });
 });
 
@@ -53,7 +88,7 @@ router.use((req, res, next) => {
   next();
 });
 
-router.use("/auth", authRoutes);
+router.use("/auth", authRateLimiter, authRoutes);
 router.use("/users", userRouter);
 router.use("/properties", propertyRouter);
 router.use("/media", mediaRouter);

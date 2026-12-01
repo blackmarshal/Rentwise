@@ -8,9 +8,13 @@ const otpSchema = new mongoose.Schema(
     purpose: { type: String, default: "login" },
     expiresAt: { type: Date, required: true },
     verified: { type: Boolean, default: false },
+    attempts: { type: Number, default: 0 },
   },
   { timestamps: true }
 );
+
+otpSchema.index({ phone: 1, verified: 1, createdAt: -1 });
+otpSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 3600 });
 
 const OtpModel = mongoose.model("OtpCode", otpSchema);
 export default OtpModel;

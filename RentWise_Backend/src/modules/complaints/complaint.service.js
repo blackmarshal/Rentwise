@@ -55,10 +55,13 @@ const createComplaint = async (userId, body) => {
   return created;
 };
 
-const updateComplaintStatus = async (id, body) => {
+const updateComplaintStatus = async (id, body, userId, role) => {
   const existing = await complaintRepo.findById(id);
   if (!existing || existing.isDeleted) {
     throw new AppError("Complaint not found", 404, "COMPLAINT_NOT_FOUND");
+  }
+  if (role !== "admin" && String(existing.userId) !== String(userId)) {
+    throw new AppError("Access denied", 403, "FORBIDDEN");
   }
   const allowedStatuses = ["Open", "In Progress", "Resolved", "Closed"];
   if (body.status && !allowedStatuses.includes(body.status)) {

@@ -20,14 +20,15 @@ import styles from './stylesheet';
 const RegistrationScreen = ({ navigation }: any) => {
   const currentTheme: ThemeColors = CurrentThemeProvider();
   const initialUser = registerController.getInitialUser();
+  const isDemoPlaceholder = initialUser.id === 'user-demo-1';
 
-  const [name, setName] = useState(initialUser.name);
-  const [phone, setPhone] = useState(initialUser.phone);
+  const [name, setName] = useState(isDemoPlaceholder ? '' : initialUser.name);
+  const [phone, setPhone] = useState(isDemoPlaceholder ? '' : initialUser.phone);
   const [age, setAge] = useState(initialUser.age);
   const [gender, setGender] = useState(initialUser.gender);
   const [role, setRole] = useState<'Tenant' | 'Owner'>(initialUser.role);
-  const [profession, setProfession] = useState(initialUser.profession);
-  const [email, setEmail] = useState(initialUser.email);
+  const [profession, setProfession] = useState(isDemoPlaceholder ? '' : initialUser.profession);
+  const [email, setEmail] = useState(isDemoPlaceholder ? '' : initialUser.email);
 
   const [pickedPhoto, setPickedPhoto] = useState<PickedMedia | null>(null);
   const [uploadedPhotoUrl, setUploadedPhotoUrl] = useState<string>(initialUser.profilePhoto || '');
@@ -72,14 +73,16 @@ const RegistrationScreen = ({ navigation }: any) => {
         }
       }
 
+      const cleanEmail = email.trim() || undefined;
+      const cleanProfession = profession.trim() || 'Working Professional';
       const res = await registerController.registerAccount({
         name: name.trim(),
         phone: cleanPhone,
         age: age.trim() || '24',
         gender,
         role,
-        profession: profession.trim() || initialUser.profession,
-        email: email.trim() || initialUser.email,
+        profession: cleanProfession,
+        ...(cleanEmail ? { email: cleanEmail } : {}),
         profilePhoto,
         sendOtp: true,
       });
@@ -94,8 +97,8 @@ const RegistrationScreen = ({ navigation }: any) => {
           age: age.trim() || '24',
           gender,
           role,
-          profession: profession.trim() || initialUser.profession,
-          email: email.trim() || initialUser.email,
+          profession: cleanProfession,
+          ...(cleanEmail ? { email: cleanEmail } : {}),
           profilePhoto,
         },
         nextRoute: 'onboarding',

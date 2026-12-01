@@ -66,5 +66,8 @@ const propertySchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+propertySchema.index({ isDeleted: 1, rentScore: -1 });
+propertySchema.index({ ownerId: 1, isDeleted: 1, createdAt: -1 });
+
 const Property = mongoose.model("Property", propertySchema);
 export default Property;

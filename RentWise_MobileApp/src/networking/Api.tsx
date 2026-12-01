@@ -63,11 +63,18 @@ export const getCandidateServerUrls = async (): Promise<string[]> => {
 
 export const probeServerHealth = async (
   rootUrl: string,
-  timeoutMs = 2000
+  timeoutMs?: number,
+  externalSignal?: AbortSignal
 ): Promise<boolean> => {
   const clean = normalizeServerUrl(rootUrl);
+  const effectiveTimeout = timeoutMs ?? (clean.startsWith('https://') ? 15000 : 1500);
   const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+  const onExternalAbort = () => controller?.abort();
+  if (externalSignal && controller) {
+    if (externalSignal.aborted) return false;
+    externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+  }
+  const timer = controller ? setTimeout(() => controller.abort(), effectiveTimeout) : null;
   try {
     const res = await fetch(`${clean}/api/health`, {
       method: 'GET',
@@ -83,6 +90,7 @@ export const probeServerHealth = async (
     return false;
   } finally {
     if (timer) clearTimeout(timer);
+    if (externalSignal) externalSignal.removeEventListener('abort', onExternalAbort);
   }
 };
 
@@ -98,16 +106,39 @@ export const discoverReachableServerUrl = async (
 
   discoveryPromise = (async () => {
     const candidates = await getCandidateServerUrls();
-    const results = await Promise.all(
-      candidates.map(async url => ({ url, ok: await probeServerHealth(url, 2200) }))
-    );
-    const hit = results.find(r => r.ok);
-    if (hit) {
-      activeServerUrl = hit.url;
-      verifiedServerUrl = hit.url;
-      return hit.url;
+    const raceController = typeof AbortController !== 'undefined' ? new AbortController() : null;
+
+    // Resolve immediately on the first reachable server instead of waiting for dead LAN IPs to time out
+    try {
+      const winner = await new Promise<string>((resolve, reject) => {
+        let pending = candidates.length;
+        if (pending === 0) {
+          reject(new Error('No server candidates'));
+          return;
+        }
+        let settled = false;
+        candidates.forEach(url => {
+          probeServerHealth(url, undefined, raceController?.signal).then(ok => {
+            pending -= 1;
+            if (!settled && ok) {
+              settled = true;
+              raceController?.abort();
+              resolve(url);
+              return;
+            }
+            if (!settled && pending === 0) {
+              reject(new Error('No reachable server'));
+            }
+          });
+        });
+      });
+
+      activeServerUrl = winner;
+      verifiedServerUrl = winner;
+      return winner;
+    } catch {
+      return null;
     }
-    return null;
   })().finally(() => {
     discoveryPromise = null;
   });

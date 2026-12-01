@@ -1,6 +1,7 @@
 import Property from "./property.model.js";
 import { createRepository } from "../../database/repository.js";
 import { AppError } from "../../utils/errors.js";
+import { ENV } from "../../config/env.js";
 import { userRepo } from "../auth/auth.service.js";
 
 export const propertyRepo = createRepository(Property, "properties");
@@ -268,8 +269,8 @@ const getUserProperties = async (userId) => {
   const rawAll = await propertyRepo.find({ isDeleted: false }, { sort: { createdAt: -1 } });
   const all = rawAll.map(normalizeProperty);
   const owned = all.filter((p) => String(p.ownerId) === String(userId));
-  // For seamless Landlord Mode demo, if user hasn't created any yet, include seeded portfolio
-  const properties = owned.length > 0 ? owned : all;
+  // Expose seeded portfolio only when user has no listings yet and demo data is enabled
+  const properties = owned.length > 0 || !ENV.ALLOW_DEMO_DATA ? owned : all;
   return { properties };
 };
 
@@ -368,16 +369,26 @@ const createProperty = async (body, userId) => {
   return normalizeProperty(created);
 };
 
-const updateProperty = async (propertyId, body) => {
+const assertPropertyOwnerOrAdmin = (property, actor) => {
+  if (!actor) return;
+  if (actor.role === "admin") return;
+  if (String(property.ownerId) !== String(actor.id)) {
+    throw new AppError("You are not authorized to modify this property", 403, "FORBIDDEN");
+  }
+};
+
+const updateProperty = async (propertyId, body, actor) => {
   const existing = await propertyRepo.findById(propertyId);
   if (!existing || existing.isDeleted) {
     throw new AppError("Property not found", 404, "PROPERTY_NOT_FOUND");
   }
+  assertPropertyOwnerOrAdmin(existing, actor);
 
   const patch = { ...body };
   delete patch._id;
   delete patch.id;
   delete patch.propertyId;
+  delete patch.ownerId;
 
   if (Array.isArray(body.videos)) {
     const cleanVideos = body.videos.filter((u) => typeof u === "string" && u.trim().length > 0);
@@ -413,11 +424,12 @@ const updateProperty = async (propertyId, body) => {
   return normalizeProperty(updated);
 };
 
-const deleteProperty = async (propertyId) => {
+const deleteProperty = async (propertyId, actor) => {
   const existing = await propertyRepo.findById(propertyId);
   if (!existing || existing.isDeleted) {
     throw new AppError("Property not found", 404, "PROPERTY_NOT_FOUND");
   }
+  assertPropertyOwnerOrAdmin(existing, actor);
   return propertyRepo.updateById(existing.id, { isDeleted: true });
 };
 

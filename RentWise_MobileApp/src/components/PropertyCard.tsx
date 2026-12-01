@@ -23,7 +23,7 @@ interface PropertyCardProps {
   compact?: boolean;
 }
 
-export const PropertyCard: React.FC<PropertyCardProps> = ({
+export const PropertyCard: React.FC<PropertyCardProps> = React.memo(({
   property,
   onPress,
   isSaved = false,
@@ -182,7 +182,7 @@ export const PropertyCard: React.FC<PropertyCardProps> = ({
       </Pressable>
     </Animated.View>
   );
-};
+});
 
 const styles = StyleSheet.create({
   card: {

@@ -1,16 +1,17 @@
 {
-    "watch": [
-        "src"
-    ],
-    "ext": "js,json",
-    "ignore": [
-        "src/uploads/*",
-        "logs/*",
-        "node_modules"
-    ],
-    "delay": "1000",
-    "exec": "node src/server.js",
-    "env": {
-        "NODE_ENV": "development"
-    }
+  "watch": [
+    "src"
+  ],
+  "ext": "js,json",
+  "ignore": [
+    "src/uploads/*",
+    "src/database/localdb.json*",
+    "logs/*",
+    "node_modules"
+  ],
+  "delay": "1000",
+  "exec": "node src/server.js",
+  "env": {
+    "NODE_ENV": "development"
+  }
 }

@@ -34,7 +34,12 @@ export const createComplaint = async (req, res, next) => {
 
 export const updateComplaintStatus = async (req, res, next) => {
   try {
-    const data = await complaintService.updateComplaintStatus(req.params.id, req.body);
+    const data = await complaintService.updateComplaintStatus(
+      req.params.id,
+      req.body,
+      req.user.id,
+      req.user.role
+    );
     return successResponse(res, "Complaint updated", data);
   } catch (error) {
     next(error);

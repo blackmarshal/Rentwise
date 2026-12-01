@@ -79,16 +79,32 @@ bookingRouter.post("/", protect, async (req, res, next) => {
   }
 });
 
+const assertBookingAccess = async (booking, user, { allowPropertyOwner = false } = {}) => {
+  if (user.role === "admin") return;
+  if (String(booking.userId) === String(user.id)) return;
+  if (allowPropertyOwner) {
+    const prop = await propertyRepo.findById(booking.propertyId);
+    if (prop && String(prop.ownerId) === String(user.id)) return;
+  }
+  throw new AppError("Access denied", 403, "FORBIDDEN");
+};
+
 bookingRouter.post("/pay", protect, async (req, res, next) => {
   try {
     const { bookingId, paymentMode, paymentMethod, totalPaid } = req.body;
     const booking = await bookingRepo.findById(bookingId);
     if (!booking) throw new AppError("Booking not found", 404, "BOOKING_NOT_FOUND");
+    await assertBookingAccess(booking, req.user);
+
+    const parsedPaid = totalPaid != null ? Number(totalPaid) : Number(booking.totalPaid);
+    if (!Number.isFinite(parsedPaid) || parsedPaid < 0) {
+      throw new AppError("Invalid payment amount", 400, "VALIDATION_ERROR");
+    }
 
     const updated = await bookingRepo.updateById(booking.id, {
       paymentMode: paymentMode || booking.paymentMode,
       paymentMethod: paymentMethod || booking.paymentMethod,
-      totalPaid: Number(totalPaid ?? booking.totalPaid),
+      totalPaid: parsedPaid,
       paymentStatus: "paid",
       paymentTransactionId: `TXN-${Date.now()}`,
       status: "Pending Agreement",
@@ -109,6 +125,7 @@ bookingRouter.post("/sign-agreement", protect, async (req, res, next) => {
 
     const booking = await bookingRepo.findById(bookingId);
     if (!booking) throw new AppError("Booking not found", 404, "BOOKING_NOT_FOUND");
+    await assertBookingAccess(booking, req.user);
 
     const signedAt = new Date().toLocaleString();
     const updated = await bookingRepo.updateById(booking.id, {
@@ -149,6 +166,7 @@ bookingRouter.get("/:id/agreement", protect, async (req, res, next) => {
   try {
     const booking = await bookingRepo.findById(req.params.id);
     if (!booking) throw new AppError("Booking not found", 404, "BOOKING_NOT_FOUND");
+    await assertBookingAccess(booking, req.user, { allowPropertyOwner: true });
 
     const summary = {
       agreementId: booking.id,

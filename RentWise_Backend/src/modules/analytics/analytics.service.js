@@ -1,3 +1,4 @@
+import { ENV } from "../../config/env.js";
 import { AppError } from "../../utils/errors.js";
 import { normalizeProperty, propertyRepo } from "../properties/property.service.js";
 import { tenantRepo } from "../tenants/tenant.route.js";
@@ -7,7 +8,7 @@ const getLandlordAnalytics = async (userId) => {
   const rawProps = await propertyRepo.find({ isDeleted: false });
   const allProps = rawProps.map(normalizeProperty);
   const owned = allProps.filter((p) => String(p.ownerId) === String(userId));
-  const portfolio = owned.length > 0 ? owned : allProps;
+  const portfolio = owned.length > 0 || !ENV.ALLOW_DEMO_DATA ? owned : allProps;
 
   const tenants = await tenantRepo.find({});
   const activeTenants = tenants.filter((t) => t.isActive);

@@ -45,7 +45,10 @@ const emitUnauthorized = () => {
   unauthorizedListeners.forEach(fn => fn());
 };
 
+let memoryAccessToken: string | null | undefined = undefined;
+
 export const saveAuthTokens = async (token: string, refreshToken?: string) => {
+  memoryAccessToken = token;
   await AsyncStorage.setItem(ACCESS_TOKEN_KEY, token);
   if (refreshToken) {
     await AsyncStorage.setItem(REFRESH_TOKEN_KEY, refreshToken);
@@ -53,16 +56,23 @@ export const saveAuthTokens = async (token: string, refreshToken?: string) => {
 };
 
 export const clearAuthTokens = async () => {
+  memoryAccessToken = null;
   await Promise.all([
     AsyncStorage.removeItem(ACCESS_TOKEN_KEY),
     AsyncStorage.removeItem(REFRESH_TOKEN_KEY),
   ]);
 };
 
-export const getStoredToken = () => AsyncStorage.getItem(ACCESS_TOKEN_KEY);
+export const getStoredToken = async () => {
+  if (memoryAccessToken !== undefined) {
+    return memoryAccessToken;
+  }
+  memoryAccessToken = await AsyncStorage.getItem(ACCESS_TOKEN_KEY);
+  return memoryAccessToken;
+};
 
 const http: AxiosInstance = axios.create({
-  timeout: 12000,
+  timeout: 30000,
   headers: {
     'Cache-Control': 'no-cache, no-store, must-revalidate',
     Pragma: 'no-cache',
@@ -82,7 +92,7 @@ http.interceptors.request.use(async (config: InternalAxiosRequestConfig) => {
   config.baseURL = getApiBaseUrl();
   config.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate';
   config.headers.Pragma = 'no-cache';
-  const token = await AsyncStorage.getItem(ACCESS_TOKEN_KEY);
+  const token = await getStoredToken();
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }

@@ -104,7 +104,9 @@ export const subscribeAppState = (fn: Listener) => {
   };
 };
 
-const persistCache = async () => {
+let persistTimer: ReturnType<typeof setTimeout> | null = null;
+
+const persistCacheNow = async () => {
   try {
     await AsyncStorage.setItem(
       CACHE_KEY,
@@ -125,6 +127,14 @@ const persistCache = async () => {
   } catch {
     // ignore cache write failure
   }
+};
+
+const persistCache = () => {
+  if (persistTimer) clearTimeout(persistTimer);
+  persistTimer = setTimeout(() => {
+    persistTimer = null;
+    persistCacheNow();
+  }, 800);
 };
 
 export const patchAppState = (patch: Partial<AppCacheState>, persist = true) => {
@@ -173,12 +183,25 @@ export const mapServerUser = (raw: any, fallback: UserProfile): UserProfile => {
   };
 };
 
+let lastFilterProps: Property[] | null = null;
+let lastFilterObj: FilterState | null = null;
+let lastSearchQuery = '';
+let lastFilteredResult: Property[] = [];
+
 export const filterPropertyList = (
   properties: Property[],
   filters: FilterState,
   searchQuery: string
 ): Property[] => {
-  return properties
+  if (
+    properties === lastFilterProps &&
+    filters === lastFilterObj &&
+    searchQuery === lastSearchQuery
+  ) {
+    return lastFilteredResult;
+  }
+
+  const next = properties
     .filter(p => {
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
@@ -209,6 +232,12 @@ export const filterPropertyList = (
       return true;
     })
     .sort((a, b) => b.rentScore - a.rentScore);
+
+  lastFilterProps = properties;
+  lastFilterObj = filters;
+  lastSearchQuery = searchQuery;
+  lastFilteredResult = next;
+  return next;
 };
 
 export const syncPublicProperties = async () => {

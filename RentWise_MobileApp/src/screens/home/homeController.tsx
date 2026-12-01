@@ -27,7 +27,24 @@ export const getHomeState = () => {
 export const subscribeHomeState = (
   cb: (next: ReturnType<typeof getHomeState>) => void
 ) => {
-  return subscribeAppState(() => cb(getHomeState()));
+  let prev = getHomeState();
+  return subscribeAppState(() => {
+    const next = getHomeState();
+    if (
+      next.user === prev.user &&
+      next.preferences === prev.preferences &&
+      next.filteredProperties === prev.filteredProperties &&
+      next.filters === prev.filters &&
+      next.searchQuery === prev.searchQuery &&
+      next.savedIds === prev.savedIds &&
+      next.compareIds === prev.compareIds &&
+      next.unreadNotifications === prev.unreadNotifications
+    ) {
+      return;
+    }
+    prev = next;
+    cb(next);
+  });
 };
 
 export const refreshHomeFeed = async () => {

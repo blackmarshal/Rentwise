@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import User from "../users/user.model.js";
 import OtpModel from "./otp.model.js";
 import { createRepository } from "../../database/repository.js";
@@ -9,6 +10,7 @@ import {
 } from "../../utils/jwt.js";
 import { AppError } from "../../utils/errors.js";
 import { ENV } from "../../config/env.js";
+import { logger } from "../../utils/logger.js";
 
 export const userRepo = createRepository(User, "users");
 export const otpRepo = createRepository(OtpModel, "otps");
@@ -59,13 +61,69 @@ const defaultNotificationsEnabled = () => ({
   roommates: true,
 });
 
+const isSmsConfigured = () =>
+  Boolean(
+    ENV.SMS_WEBHOOK_URL ||
+      (ENV.TWILIO_ACCOUNT_SID && ENV.TWILIO_AUTH_TOKEN && ENV.TWILIO_FROM_NUMBER)
+  );
+
+const dispatchOtpSms = async (cleanPhone, code, purpose) => {
+  if (ENV.SMS_WEBHOOK_URL) {
+    const res = await fetch(ENV.SMS_WEBHOOK_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        phone: `+91${cleanPhone}`,
+        code,
+        purpose,
+        message: `Your RentWise verification code is ${code}. Valid for 5 minutes.`,
+      }),
+    });
+    if (!res.ok) {
+      throw new AppError("Failed to deliver OTP SMS", 502, "SMS_DELIVERY_FAILED");
+    }
+    return true;
+  }
+
+  if (ENV.TWILIO_ACCOUNT_SID && ENV.TWILIO_AUTH_TOKEN && ENV.TWILIO_FROM_NUMBER) {
+    const auth = Buffer.from(
+      `${ENV.TWILIO_ACCOUNT_SID}:${ENV.TWILIO_AUTH_TOKEN}`
+    ).toString("base64");
+    const params = new URLSearchParams({
+      To: `+91${cleanPhone}`,
+      From: ENV.TWILIO_FROM_NUMBER,
+      Body: `Your RentWise verification code is ${code}. Valid for 5 minutes.`,
+    });
+    const res = await fetch(
+      `https://api.twilio.com/2010-04-01/Accounts/${ENV.TWILIO_ACCOUNT_SID}/Messages.json`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Basic ${auth}`,
+          "Content-Type": "application/x-www-form-urlencoded",
+        },
+        body: params.toString(),
+      }
+    );
+    if (!res.ok) {
+      throw new AppError("Failed to deliver OTP SMS", 502, "SMS_DELIVERY_FAILED");
+    }
+    return true;
+  }
+
+  return false;
+};
+
 const sendOtp = async ({ phone, purpose = "login" }) => {
   const cleanPhone = normalizePhone(phone);
   if (!/^[6-9]\d{9}$/.test(cleanPhone)) {
     throw new AppError("Please enter a valid 10-digit Indian mobile number", 400, "INVALID_PHONE");
   }
 
-  const code = String(Math.floor(100000 + Math.random() * 900000));
+  // Invalidate any previous unused OTPs for this phone number
+  await otpRepo.updateMany({ phone: cleanPhone, verified: false }, { verified: true });
+
+  const code = String(crypto.randomInt(100000, 1000000));
   const expiresAt = new Date(Date.now() + 5 * 60 * 1000).toISOString();
 
   await otpRepo.create({
@@ -74,16 +132,31 @@ const sendOtp = async ({ phone, purpose = "login" }) => {
     purpose,
     expiresAt,
     verified: false,
+    attempts: 0,
   });
 
-  if (ENV.NODE_ENV !== "production") {
-    console.log(`[OTP] Phone: +91 ${cleanPhone} -> Code: ${code} (or dev bypass 374912)`);
+  const smsSent = await dispatchOtpSms(cleanPhone, code, purpose);
+  const exposeDemoOtp = !smsSent && ENV.ALLOW_DEMO_OTP;
+
+  if (!smsSent && !ENV.ALLOW_DEMO_OTP) {
+    logger.error("OTP requested but no SMS provider is configured and ALLOW_DEMO_OTP=false", {
+      phone: cleanPhone,
+    });
+    throw new AppError(
+      "SMS service is not configured on this server. Enable ALLOW_DEMO_OTP or configure Twilio/SMS webhook.",
+      503,
+      "SMS_NOT_CONFIGURED"
+    );
+  }
+
+  if (exposeDemoOtp && !ENV.IS_PRODUCTION) {
+    logger.debug(`[OTP] Phone: +91 ${cleanPhone} -> Code: ${code} (or dev bypass 374912)`);
   }
 
   return {
     phone: cleanPhone,
     expiresInSeconds: 300,
-    ...(ENV.NODE_ENV !== "production" ? { devOtp: code } : {}),
+    ...(exposeDemoOtp ? { devOtp: code } : {}),
   };
 };
 
@@ -103,16 +176,23 @@ const verifyOtp = async (body) => {
     { sort: { createdAt: -1 }, limit: 1 }
   );
   const latest = latestOtps[0];
-  const isDevBypass = ENV.NODE_ENV !== "production" && code === "374912";
+  const isDevBypass = !isSmsConfigured() && ENV.ALLOW_DEMO_OTP && code === "374912";
 
   if (!isDevBypass) {
     if (!latest) {
       throw new AppError("OTP expired or not requested. Please resend OTP.", 400, "OTP_NOT_FOUND");
     }
     if (new Date(latest.expiresAt).getTime() < Date.now()) {
+      await otpRepo.updateById(latest.id, { verified: true });
       throw new AppError("OTP has expired. Please request a new one.", 400, "OTP_EXPIRED");
     }
+    const attempts = Number(latest.attempts || 0);
+    if (attempts >= 5) {
+      await otpRepo.updateById(latest.id, { verified: true });
+      throw new AppError("Too many incorrect OTP attempts. Please request a new OTP.", 429, "OTP_LOCKED");
+    }
     if (latest.code !== code) {
+      await otpRepo.updateById(latest.id, { attempts: attempts + 1 });
       throw new AppError("Incorrect OTP. Please try again.", 400, "OTP_MISMATCH");
     }
     await otpRepo.updateById(latest.id, { verified: true });
@@ -200,8 +280,12 @@ const register = async (body) => {
 
   let user;
   if (existingUser) {
-    if (body.password && existingUser.isPhoneVerified) {
-      throw new AppError("An account with this phone or email already exists", 409, "USER_EXISTS");
+    if (existingUser.isPhoneVerified || existingUser.isEmailVerified) {
+      const conflictMsg =
+        cleanPhone && existingUser.phone === cleanPhone
+          ? "An account with this phone number already exists. Please sign in instead."
+          : "An account with this email already exists. Please use a different email or sign in.";
+      throw new AppError(conflictMsg, 409, "USER_EXISTS");
     }
     user = await userRepo.updateById(existingUser.id, {
       name: String(body.name).trim(),
@@ -279,21 +363,55 @@ const login = async (body) => {
   };
 };
 
+const verifyGoogleIdToken = async (idToken) => {
+  const res = await fetch(
+    `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken)}`
+  );
+  if (!res.ok) {
+    throw new AppError("Invalid Google ID token", 401, "INVALID_GOOGLE_TOKEN");
+  }
+  const payload = await res.json();
+  if (!payload.email || payload.email_verified !== "true") {
+    throw new AppError("Google account email is not verified", 401, "UNVERIFIED_GOOGLE_EMAIL");
+  }
+  if (ENV.GOOGLE_CLIENT_ID && payload.aud !== ENV.GOOGLE_CLIENT_ID) {
+    throw new AppError("Google token audience mismatch", 401, "INVALID_GOOGLE_AUDIENCE");
+  }
+  return payload;
+};
+
 const googleSignIn = async (body = {}) => {
-  const email = (body.email || "aarav.kulkarni@rentwise.in").trim().toLowerCase();
+  let verifiedProfile = null;
+  if (body.idToken) {
+    verifiedProfile = await verifyGoogleIdToken(String(body.idToken));
+  } else if (!ENV.ALLOW_UNVERIFIED_GOOGLE_AUTH) {
+    throw new AppError(
+      "Google ID token is required for Google sign-in in production",
+      403,
+      "GOOGLE_TOKEN_REQUIRED"
+    );
+  }
+
+  const email = (
+    verifiedProfile?.email ||
+    body.email ||
+    "aarav.kulkarni@rentwise.in"
+  )
+    .trim()
+    .toLowerCase();
   const cleanPhone = body.phone ? normalizePhone(body.phone) : "";
   const orClauses = [{ email }];
-  if (cleanPhone) {
+  if (cleanPhone && !verifiedProfile) {
     orClauses.push({ phone: cleanPhone });
   }
   let user = await userRepo.findOne({ $or: orClauses });
 
   if (!user) {
     user = await userRepo.create({
-      name: body.name || "Aarav Kulkarni",
+      name: verifiedProfile?.name || body.name || "Aarav Kulkarni",
       email,
       ...(cleanPhone ? { phone: cleanPhone } : {}),
-      password: await hashPassword(`google_${Date.now()}`),
+      password: await hashPassword(`google_${crypto.randomBytes(16).toString("hex")}`),
       role: "tenant",
       landlordMode: false,
       age: "25",
@@ -301,10 +419,10 @@ const googleSignIn = async (body = {}) => {
       city: "Pune",
       profession: "Software Engineer",
       bio: "Clean, quiet WFH developer looking for a well-lit single room near Baner.",
-      profilePhoto: body.profilePhoto || "",
+      profilePhoto: verifiedProfile?.picture || body.profilePhoto || "",
       verified: true,
       isEmailVerified: true,
-      isPhoneVerified: true,
+      isPhoneVerified: Boolean(cleanPhone),
       reputationScore: 92,
       roommateVisible: true,
       roommateVerifiedOnly: true,
