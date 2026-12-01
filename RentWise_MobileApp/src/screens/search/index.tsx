@@ -1,12 +1,10 @@
 import React, { useState } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Text, TouchableOpacity, View } from 'react-native';
 import Feather from 'react-native-vector-icons/Feather';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import CurrentThemeProvider from '../../utils/CurrentThemeProvider';
 import { ThemeColors } from '../../styles/colors';
-import { FontFamily } from '../../styles/fonts';
 import { POPULAR_AREAS } from '../../data/mockData';
-import { useAppState } from '../../context/AppStateContext';
 import {
   AnimatedEntrance,
   BadgeTag,
@@ -14,18 +12,15 @@ import {
   ScreenContainer,
   SelectableChip,
 } from '../../components';
+import * as searchController from './searchController';
+import styles from './stylesheet';
 
 const SearchScreen = ({ navigation }: any) => {
   const currentTheme: ThemeColors = CurrentThemeProvider();
-  const {
-    searchQuery,
-    setSearchQuery,
-    recentSearches,
-    addRecentSearch,
-    updatePreferences,
-    setActiveTab,
-  } = useAppState();
-  const [draft, setDraft] = useState(searchQuery);
+  const initial = searchController.getSearchState();
+  const [searchQuery, setSearchQueryState] = useState(initial.searchQuery);
+  const [recentSearches, setRecentSearches] = useState(initial.recentSearches);
+  const [draft, setDraft] = useState(initial.searchQuery);
 
   const suggestions = POPULAR_AREAS.filter(
     area =>
@@ -35,12 +30,14 @@ const SearchScreen = ({ navigation }: any) => {
   );
 
   const applySearch = (term: string) => {
-    setSearchQuery(term);
+    searchController.setSearchQuery(term);
+    setSearchQueryState(term);
     if (term.trim()) {
-      addRecentSearch(term);
-      updatePreferences({ targetArea: term });
+      searchController.addRecentSearch(term);
+      setRecentSearches(searchController.getSearchState().recentSearches);
+      searchController.updateTargetArea(term);
     }
-    setActiveTab('Home');
+    searchController.switchToHomeTab();
     navigation.goBack();
   };
 
@@ -53,7 +50,13 @@ const SearchScreen = ({ navigation }: any) => {
       keyboardAware
       rightAction={
         draft ? (
-          <TouchableOpacity onPress={() => { setDraft(''); setSearchQuery(''); }}>
+          <TouchableOpacity
+            onPress={() => {
+              setDraft('');
+              setSearchQueryState('');
+              searchController.setSearchQuery('');
+            }}
+          >
             <Text style={[styles.clearText, { color: currentTheme.primary }]}>Clear</Text>
           </TouchableOpacity>
         ) : null
@@ -140,64 +143,5 @@ const SearchScreen = ({ navigation }: any) => {
     </ScreenContainer>
   );
 };
-
-const styles = StyleSheet.create({
-  clearText: {
-    fontFamily: FontFamily.semiBold,
-    fontSize: 13,
-  },
-  voiceRow: {
-    marginTop: 12,
-  },
-  voiceBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    borderRadius: 14,
-    borderWidth: 1,
-  },
-  voiceText: {
-    fontFamily: FontFamily.semiBold,
-    fontSize: 13,
-  },
-  sectionLabel: {
-    fontFamily: FontFamily.bold,
-    fontSize: 11,
-    letterSpacing: 0.7,
-    marginTop: 22,
-    marginBottom: 10,
-  },
-  chipWrap: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  suggestionCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    padding: 12,
-    borderRadius: 16,
-    borderWidth: 1,
-  },
-  pinCircle: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  areaName: {
-    fontFamily: FontFamily.semiBold,
-    fontSize: 15,
-  },
-  areaSub: {
-    fontFamily: FontFamily.regular,
-    fontSize: 12,
-    marginTop: 2,
-  },
-});
 
 export default SearchScreen;

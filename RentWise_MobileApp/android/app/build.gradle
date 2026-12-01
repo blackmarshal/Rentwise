@@ -86,6 +86,13 @@ android {
         versionCode 1
         versionName "1.0"
     }
+    if (System.getProperty("os.name").toLowerCase().contains("windows")) {
+        externalNativeBuild {
+            cmake {
+                buildStagingDirectory file("${System.getProperty('java.io.tmpdir')}/rentwise-cxx")
+            }
+        }
+    }
     signingConfigs {
         debug {
             storeFile file('debug.keystore')
@@ -116,5 +123,21 @@ dependencies {
         implementation("com.facebook.react:hermes-android")
     } else {
         implementation jscFlavor
+    }
+}
+
+if (System.getProperty("os.name").toLowerCase().contains("windows") &&
+    rootDir.absolutePath.toLowerCase().contains("onedrive")) {
+    tasks.matching { it.name == "assembleDebug" || it.name == "assembleRelease" }.configureEach { task ->
+        task.doLast {
+            def variantDir = task.name == "assembleDebug" ? "debug" : "release"
+            def srcDir = new File(layout.buildDirectory.asFile.get(), "outputs/apk/${variantDir}")
+            if (srcDir.exists()) {
+                copy {
+                    from srcDir
+                    into file("${projectDir}/build/outputs/apk/${variantDir}")
+                }
+            }
+        }
     }
 }

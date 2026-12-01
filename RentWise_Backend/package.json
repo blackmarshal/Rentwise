@@ -1,12 +1,17 @@
 {
   "name": "rentwise_backend",
   "version": "1.0.0",
-  "description": "",
+  "description": "RentWise production-ready backend API",
   "main": "src/server.js",
   "type": "module",
+  "engines": {
+    "node": ">=20.0.0"
+  },
   "scripts": {
     "dev": "nodemon",
-    "start": "node src/server.js"
+    "start": "node src/server.js",
+    "seed": "node -e \"import('./src/database/mongo.js').then(async ({default: connectDB, disconnectDB}) => { const {seedDatabase} = await import('./src/database/seed.js'); await connectDB(); await seedDatabase(); await disconnectDB(); })\"",
+    "test": "node scripts/smokeTest.mjs"
   },
   "keywords": [],
   "author": "",

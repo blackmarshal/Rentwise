@@ -5,21 +5,21 @@ import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityI
 import CurrentThemeProvider from '../utils/CurrentThemeProvider';
 import { ThemeColors } from '../styles/colors';
 import { FontFamily } from '../styles/fonts';
-import { MainTabKey } from '../context/AppStateContext';
+import { MainTabKey } from '../types';
 import { usePressScaleAnimation } from '../utils/Animations';
 
 interface CustomTabBarProps {
   activeTab: MainTabKey;
   onSelectTab: (tab: MainTabKey) => void;
   compareCount?: number;
-  savedCount?: number;
+  chatUnreadCount?: number;
 }
 
 const TAB_ITEMS: { key: MainTabKey; label: string; icon: string; activeIcon: string }[] = [
   { key: 'Home', label: 'Home', icon: 'home-outline', activeIcon: 'home' },
   { key: 'Explore', label: 'Explore', icon: 'compass-outline', activeIcon: 'compass' },
   { key: 'Compare', label: 'Compare', icon: 'scale-balance', activeIcon: 'scale-balance' },
-  { key: 'Saved', label: 'Saved', icon: 'heart-outline', activeIcon: 'heart' },
+  { key: 'Chat', label: 'Chat', icon: 'message-text-outline', activeIcon: 'message-text' },
   { key: 'Profile', label: 'Profile', icon: 'account-outline', activeIcon: 'account' },
 ];
 
@@ -83,7 +83,7 @@ export const CustomTabBar: React.FC<CustomTabBarProps> = ({
   activeTab,
   onSelectTab,
   compareCount = 0,
-  savedCount = 0,
+  chatUnreadCount = 0,
 }) => {
   const currentTheme: ThemeColors = CurrentThemeProvider();
   const insets = useSafeAreaInsets();
@@ -103,8 +103,8 @@ export const CustomTabBar: React.FC<CustomTabBarProps> = ({
         const badge =
           item.key === 'Compare'
             ? compareCount
-            : item.key === 'Saved'
-            ? savedCount
+            : item.key === 'Chat'
+            ? chatUnreadCount
             : 0;
         return (
           <TabItem

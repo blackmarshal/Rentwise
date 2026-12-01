@@ -4,12 +4,16 @@ import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityI
 import CurrentThemeProvider from '../../../utils/CurrentThemeProvider';
 import { ThemeColors } from '../../../styles/colors';
 import { FontFamily } from '../../../styles/fonts';
-import { useAppState } from '../../../context/AppStateContext';
+import { OnboardingPreferences } from '../../../types';
 import { BadgeTag, CustomToggle, SectionCard } from '../../../components';
 
-const StepFour = () => {
+interface StepProps {
+  preferences: OnboardingPreferences;
+  onUpdatePreferences: (patch: Partial<OnboardingPreferences>) => void;
+}
+
+const StepFour: React.FC<StepProps> = ({ preferences, onUpdatePreferences }) => {
   const currentTheme: ThemeColors = CurrentThemeProvider();
-  const { preferences, updatePreferences } = useAppState();
 
   return (
     <View>
@@ -37,7 +41,7 @@ const StepFour = () => {
             </View>
             <CustomToggle
               value={preferences.locationPermission}
-              onValueChange={val => updatePreferences({ locationPermission: val })}
+              onValueChange={val => onUpdatePreferences({ locationPermission: val })}
             />
           </View>
         </SectionCard>
@@ -60,7 +64,7 @@ const StepFour = () => {
             </View>
             <CustomToggle
               value={preferences.notificationPermission}
-              onValueChange={val => updatePreferences({ notificationPermission: val })}
+              onValueChange={val => onUpdatePreferences({ notificationPermission: val })}
             />
           </View>
         </SectionCard>

@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
+  RefreshControl,
   ScrollView,
   StyleProp,
   StyleSheet,
@@ -15,6 +16,12 @@ import Feather from 'react-native-vector-icons/Feather';
 import CurrentThemeProvider from '../utils/CurrentThemeProvider';
 import { ThemeColors } from '../styles/colors';
 import { FontFamily } from '../styles/fonts';
+import {
+  getAppStateSnapshot,
+  retryServerConnection,
+  subscribeAppState,
+} from '../services/appStorage';
+import { NetworkStatusBanner } from './NetworkStatusBanner';
 
 interface ScreenContainerProps {
   children: React.ReactNode;
@@ -29,6 +36,9 @@ interface ScreenContainerProps {
   contentContainerStyle?: StyleProp<ViewStyle>;
   noHorizontalPadding?: boolean;
   surfaceBackground?: boolean;
+  refreshing?: boolean;
+  onRefresh?: () => void;
+  hideNetworkBanner?: boolean;
 }
 
 export const ScreenContainer: React.FC<ScreenContainerProps> = ({
@@ -44,10 +54,27 @@ export const ScreenContainer: React.FC<ScreenContainerProps> = ({
   contentContainerStyle,
   noHorizontalPadding = false,
   surfaceBackground = false,
+  refreshing = false,
+  onRefresh,
+  hideNetworkBanner = false,
 }) => {
   const currentTheme: ThemeColors = CurrentThemeProvider();
   const insets = useSafeAreaInsets();
   const styles = createStyles(currentTheme);
+  const [netState, setNetState] = useState(() => {
+    const snap = getAppStateSnapshot();
+    return { networkStatus: snap.networkStatus, isSyncing: snap.isSyncing };
+  });
+
+  useEffect(() => {
+    return subscribeAppState(snap => {
+      setNetState(prev =>
+        prev.networkStatus === snap.networkStatus && prev.isSyncing === snap.isSyncing
+          ? prev
+          : { networkStatus: snap.networkStatus, isSyncing: snap.isSyncing }
+      );
+    });
+  }, []);
 
   const hasHeader = Boolean(title || onBack || rightAction);
   const bg = surfaceBackground ? currentTheme.surface : currentTheme.background;
@@ -56,6 +83,16 @@ export const ScreenContainer: React.FC<ScreenContainerProps> = ({
     <ScrollView
       showsVerticalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
+      refreshControl={
+        onRefresh ? (
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={currentTheme.primary}
+            colors={[currentTheme.primary]}
+          />
+        ) : undefined
+      }
       contentContainerStyle={[
         styles.scrollContent,
         noHorizontalPadding && { paddingHorizontal: 0 },
@@ -118,6 +155,13 @@ export const ScreenContainer: React.FC<ScreenContainerProps> = ({
           {rightAction ? <View style={styles.headerRight}>{rightAction}</View> : null}
         </View>
       )}
+      {!hideNetworkBanner ? (
+        <NetworkStatusBanner
+          status={netState.networkStatus}
+          syncing={netState.isSyncing}
+          onRetry={retryServerConnection}
+        />
+      ) : null}
       <View style={{ flex: 1 }}>{wrappedBody}</View>
       {footer ? (
         <View

@@ -82,7 +82,7 @@ export const RentScoreBadge: React.FC<RentScoreBadgeProps> = ({
             origin={`${size / 2}, ${size / 2}`}
           />
         </Svg>
-        <View style={StyleSheet.absoluteFillObject}>
+        <View style={StyleSheet.absoluteFill}>
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
             <Text
               style={{

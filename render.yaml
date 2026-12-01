@@ -1,0 +1,41 @@
+services:
+  - type: web
+    name: rentwise-backend
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: RentWise_Backend/Dockerfile
+    dockerContext: RentWise_Backend
+    healthCheckPath: /api/health/ready
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 5000
+      - key: TRUST_PROXY
+        value: 1
+      - key: SEED_ON_START
+        value: false
+      - key: ALLOW_LOCAL_DB_FALLBACK
+        value: false
+      - key: MAINTENANCE_MODE
+        value: false
+      - key: LOG_LEVEL
+        value: info
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      - key: MONGO_URI
+        sync: false
+      - key: CORS_ORIGINS
+        value: ""
+      # Demo flags enabled so mobile app works before Twilio SMS / Google OAuth SDK are wired;
+      # set all three to false once SMS_WEBHOOK_URL/TWILIO_* and Google idToken are configured.
+      - key: ALLOW_DEMO_OTP
+        value: true
+      - key: ALLOW_DEMO_DATA
+        value: true
+      - key: ALLOW_UNVERIFIED_GOOGLE_AUTH
+        value: true

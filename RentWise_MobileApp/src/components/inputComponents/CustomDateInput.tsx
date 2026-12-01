@@ -81,7 +81,7 @@ const CustomDateInput = (props: any) => {
                         <View style={styles.iconContainer}>
                             <TouchableOpacity onPress={() => showError()}>
                                 {/* <AntDesign name='caretleft' size={25} style={styles.errorIcon} /> */}
-                                <SVGErrorOutline style={styles.errorIcon} />
+                                <SVGErrorOutline color="red" />
                             </TouchableOpacity>
                         </View>
                         {showErrorTooltip && (

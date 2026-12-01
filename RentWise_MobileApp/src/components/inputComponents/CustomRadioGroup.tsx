@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { TouchableOpacity, View, Text, StyleSheet, FlatList, Dimensions } from 'react-native';
 import CustomLabelText from './CustomLabelText'
-const CustomRadioGroup = (props) => {
+const CustomRadioGroup = (props: any) => {
 
     // <CustomInput
     //           inputType={"radioGroup"}
@@ -37,7 +37,7 @@ const CustomRadioGroup = (props) => {
         };
     }, []);
 
-    const handleToggle = (item) => {
+    const handleToggle = (item: any) => {
         // const newData = props.data.map((item, i) => ({
         //   ...item,
         //   selectedOption: props.multiSelect ? (i === index ? !item.selectedOption : item.selectedOption) : i === index,
@@ -61,7 +61,7 @@ const CustomRadioGroup = (props) => {
 
     const numColumns = calculateNumColumns();
 
-    const renderItem = ({ item, index }) => {
+    const renderItem = ({ item, index }: { item: any; index: number }) => {
         const { label } = item;
         var selectedOptions = props.selectedOption || selectedOption
         const itemWidth = props.columnEnabled === false ? (containerWidth - 40) / (props.numColumns ? props.numColumns : numColumns) : null;

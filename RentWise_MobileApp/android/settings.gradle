@@ -28,3 +28,14 @@ include ':app'
 includeBuild('../node_modules/@react-native/gradle-plugin')
 include ':react-native-vector-icons'
 project(':react-native-vector-icons').projectDir = new File(rootProject.projectDir, '../node_modules/react-native-vector-icons/android')
+
+if (System.getProperty("os.name").toLowerCase().contains("windows") &&
+    settingsDir.absolutePath.toLowerCase().contains("onedrive")) {
+    gradle.beforeProject { proj ->
+        if (proj.name == "app") {
+            proj.layout.buildDirectory.set(
+                new File("${System.getProperty('java.io.tmpdir')}/rentwise-build/${proj.name}")
+            )
+        }
+    }
+}

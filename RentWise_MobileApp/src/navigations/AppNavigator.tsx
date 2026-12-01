@@ -11,19 +11,20 @@ import SearchScreen from '../screens/search';
 import ListingDetailScreen from '../screens/listingDetail';
 import RoommateMatchingScreen from '../screens/roommates';
 import NotificationsScreen from '../screens/notifications';
-import BookVisitScreen from '../screens/booking/BookVisitScreen';
-import PaymentScreen from '../screens/booking/PaymentScreen';
-import PaymentProcessingScreen from '../screens/booking/PaymentProcessingScreen';
-import AgreementScreen from '../screens/booking/AgreementScreen';
-import BookingConfirmedScreen from '../screens/booking/BookingConfirmedScreen';
-import ChatListScreen from '../screens/chat/ChatListScreen';
-import ChatRoomScreen from '../screens/chat/ChatRoomScreen';
-import EditProfileScreen from '../screens/profile/EditProfileScreen';
+import BookVisitScreen from '../screens/bookVisit';
+import PaymentScreen from '../screens/payment';
+import PaymentProcessingScreen from '../screens/paymentProcessing';
+import AgreementScreen from '../screens/agreement';
+import BookingConfirmedScreen from '../screens/bookingConfirmed';
+import ChatListScreen from '../screens/chatList';
+import ChatRoomScreen from '../screens/chatRoom';
+import SavedScreen from '../screens/saved';
+import EditProfileScreen from '../screens/editProfile';
 import SettingsScreen from '../screens/settings';
-import LandlordDashboardScreen from '../screens/landlord/LandlordDashboardScreen';
-import AddPropertyScreen from '../screens/landlord/AddPropertyScreen';
-import ManagePropertyScreen from '../screens/landlord/ManagePropertyScreen';
-import TenantManagementScreen from '../screens/landlord/TenantManagementScreen';
+import LandlordDashboardScreen from '../screens/landlordDashboard';
+import AddPropertyScreen from '../screens/addProperty';
+import ManagePropertyScreen from '../screens/manageProperty';
+import TenantManagementScreen from '../screens/tenantManagement';
 import {
   EmptyStateScreen,
   MaintenanceScreen,
@@ -61,6 +62,7 @@ const AppNavigator = () => {
 
       <Stack.Screen name="chatList" component={ChatListScreen} />
       <Stack.Screen name="chatRoom" component={ChatRoomScreen} />
+      <Stack.Screen name="saved" component={SavedScreen} />
       <Stack.Screen name="editProfile" component={EditProfileScreen} />
       <Stack.Screen name="settings" component={SettingsScreen} />
 

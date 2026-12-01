@@ -11,6 +11,7 @@ import { usePressScaleAnimation } from '../utils/Animations';
 import { BadgeTag } from './SectionCard';
 import { RentScoreBadge } from './RentScoreBadge';
 import { formatINR } from './CostBreakdownCard';
+import { resolveMediaUrl } from '../networking/Api';
 
 interface PropertyCardProps {
   property: Property;
@@ -22,7 +23,7 @@ interface PropertyCardProps {
   compact?: boolean;
 }
 
-export const PropertyCard: React.FC<PropertyCardProps> = ({
+export const PropertyCard: React.FC<PropertyCardProps> = React.memo(({
   property,
   onPress,
   isSaved = false,
@@ -51,7 +52,11 @@ export const PropertyCard: React.FC<PropertyCardProps> = ({
       >
         <View style={[styles.imageWrap, compact && { height: 140 }]}>
           <FastImage
-            source={{ uri: property.photos[0] }}
+            source={{
+              uri:
+                resolveMediaUrl(property.photos?.[0]) ||
+                'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?w=800',
+            }}
             style={styles.image}
             resizeMode={FastImage.resizeMode.cover}
           />
@@ -93,10 +98,16 @@ export const PropertyCard: React.FC<PropertyCardProps> = ({
             </TouchableOpacity>
           ) : null}
 
-          {property.videoWalkthrough ? (
+          {property.videoWalkthrough || (property.videos && property.videos.length > 0) ? (
             <View style={[styles.videoChip, { backgroundColor: currentTheme.overlay }]}>
               <Feather name="video" size={12} color={currentTheme.white} />
-              <Text style={[styles.videoText, { color: currentTheme.white }]}>Walkthrough</Text>
+              <Text style={[styles.videoText, { color: currentTheme.white }]}>
+                {property.videos && property.videos.length > 1
+                  ? `${property.videos.length} Videos`
+                  : property.videos && property.videos.length === 1
+                  ? 'Video Tour'
+                  : 'Walkthrough'}
+              </Text>
             </View>
           ) : null}
         </View>
@@ -171,7 +182,7 @@ export const PropertyCard: React.FC<PropertyCardProps> = ({
       </Pressable>
     </Animated.View>
   );
-};
+});
 
 const styles = StyleSheet.create({
   card: {

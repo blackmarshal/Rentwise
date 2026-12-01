@@ -1,3 +1,5 @@
+export type MainTabKey = 'Home' | 'Explore' | 'Compare' | 'Chat' | 'Profile';
+
 export type RoomType = 'Single' | 'Double' | 'Triple' | 'Shared' | 'PG' | '1BHK' | 'Flat';
 export type FoodPolicy = 'Any' | 'Veg' | 'Non-Veg' | 'Included';
 export type DepositTerm = 'Any' | 'No Deposit' | 'Low Deposit' | 'Standard';
@@ -56,6 +58,8 @@ export interface Property {
   tags: string[];
   verified: boolean;
   videoWalkthrough: boolean;
+  videoUrl?: string;
+  videos?: string[];
   foodIncluded: boolean;
   foodType: FoodPolicy;
   moveInReadiness: Exclude<MoveInReadiness, 'Any'>;
@@ -120,11 +124,15 @@ export interface ChatThread {
   name: string;
   roleLabel: string;
   propertyTitle?: string;
+  locality?: string;
   verified: boolean;
   unreadCount: number;
   lastMessage: string;
+  lastMessageSender?: 'me' | 'other';
   lastTimestamp: string;
   isLandlord: boolean;
+  isPinned?: boolean;
+  isArchived?: boolean;
   messages: ChatMessage[];
 }
 
@@ -191,7 +199,17 @@ export interface FilterState {
   moveInReadiness: MoveInReadiness;
 }
 
+export type NetworkStatus = 'online' | 'offline' | 'maintenance';
+
+export interface PickedMedia {
+  uri: string;
+  name: string;
+  type: string;
+  size?: number;
+}
+
 export interface UserProfile {
+  id?: string;
   name: string;
   phone: string;
   email: string;
@@ -201,6 +219,7 @@ export interface UserProfile {
   city: string;
   profession: string;
   bio: string;
+  profilePhoto?: string;
   verified: boolean;
   reputationScore: number;
   roommateVisible: boolean;

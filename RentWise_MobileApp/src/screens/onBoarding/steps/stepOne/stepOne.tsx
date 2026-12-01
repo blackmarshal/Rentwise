@@ -5,14 +5,18 @@ import CurrentThemeProvider from '../../../../utils/CurrentThemeProvider';
 import { ThemeColors } from '../../../../styles/colors';
 import { FontFamily } from '../../../../styles/fonts';
 import { POPULAR_AREAS } from '../../../../data/mockData';
-import { useAppState } from '../../../../context/AppStateContext';
+import { OnboardingPreferences } from '../../../../types';
 import { BadgeTag, CustomInput, SelectableChip } from '../../../../components';
 
 const RADIUS_OPTIONS = [1, 2, 5];
 
-const StepOne = () => {
+interface StepProps {
+  preferences: OnboardingPreferences;
+  onUpdatePreferences: (patch: Partial<OnboardingPreferences>) => void;
+}
+
+const StepOne: React.FC<StepProps> = ({ preferences, onUpdatePreferences }) => {
   const currentTheme: ThemeColors = CurrentThemeProvider();
-  const { preferences, updatePreferences } = useAppState();
   const [query, setQuery] = useState(preferences.targetArea);
 
   const matches = POPULAR_AREAS.filter(area =>
@@ -35,7 +39,7 @@ const StepOne = () => {
           placeholder="e.g. Baner, Infosys BTP, Wakad Metro..."
           onChangeText={text => {
             setQuery(text);
-            updatePreferences({ targetArea: text });
+            onUpdatePreferences({ targetArea: text });
           }}
         />
       </View>
@@ -49,7 +53,7 @@ const StepOne = () => {
             key={km}
             label={`Within ${km} km`}
             selected={preferences.commuteRadiusKm === km}
-            onPress={() => updatePreferences({ commuteRadiusKm: km })}
+            onPress={() => onUpdatePreferences({ commuteRadiusKm: km })}
           />
         ))}
       </View>
@@ -66,7 +70,7 @@ const StepOne = () => {
               activeOpacity={0.85}
               onPress={() => {
                 setQuery(area.name);
-                updatePreferences({ targetArea: area.name });
+                onUpdatePreferences({ targetArea: area.name });
               }}
               style={[
                 styles.areaCard,

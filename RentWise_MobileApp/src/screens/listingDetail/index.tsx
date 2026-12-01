@@ -1,43 +1,80 @@
-import React, { useState } from 'react';
-import {
-  Dimensions,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Alert, Dimensions, Linking, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import FastImage from 'react-native-fast-image';
 import Feather from 'react-native-vector-icons/Feather';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import CurrentThemeProvider from '../../utils/CurrentThemeProvider';
 import { ThemeColors } from '../../styles/colors';
-import { FontFamily } from '../../styles/fonts';
-import { useAppState } from '../../context/AppStateContext';
+import { resolveMediaUrl } from '../../networking/Api';
 import {
   AnimatedEntrance,
   Avatar,
   BadgeTag,
+  BottomSheetModal,
   CostBreakdownCard,
   CustomButton,
-  CustomModalDialog,
   RentScoreBadge,
   RentScoreBreakdownBars,
   ScreenContainer,
   SectionCard,
+  SelectableChip,
   formatINR,
 } from '../../components';
+import * as listingDetailController from './listingDetailController';
+import styles from './stylesheet';
 
 const { width } = Dimensions.get('window');
 
 const ListingDetailScreen = ({ navigation, route }: any) => {
   const currentTheme: ThemeColors = CurrentThemeProvider();
-  const { properties, savedIds, toggleSaved, compareIds, toggleCompare } = useAppState();
-  const propertyId = route?.params?.propertyId || properties[0]?.id;
-  const property = properties.find(p => p.id === propertyId) || properties[0];
-
+  const routePropertyId = route?.params?.propertyId;
+  const [state, setState] = useState(() =>
+    listingDetailController.getListingDetailState(routePropertyId)
+  );
   const [activePhoto, setActivePhoto] = useState(0);
   const [videoModalOpen, setVideoModalOpen] = useState(false);
+  const [activeVideoIndex, setActiveVideoIndex] = useState(0);
+
+  const { property, savedIds, compareIds } = state;
+  const propertyVideos = (
+    property.videos && property.videos.length > 0
+      ? property.videos
+      : property.videoUrl
+      ? [property.videoUrl]
+      : []
+  ).map(resolveMediaUrl);
+  const activeVideoUrl = propertyVideos[activeVideoIndex] || propertyVideos[0] || '';
+
+  const openVideoPlayer = async (url: string) => {
+    if (!url) return;
+    try {
+      await Linking.openURL(url);
+    } catch {
+      Alert.alert('Unable to Open Video', `Copy video link to play:\n${url}`);
+    }
+  };
+
+  useEffect(() => {
+    setState(listingDetailController.getListingDetailState(routePropertyId));
+    return listingDetailController.subscribeListingDetailState(routePropertyId, setState);
+  }, [routePropertyId]);
+
+  useEffect(() => {
+    if (routePropertyId) {
+      listingDetailController.fetchPropertyDetails(routePropertyId);
+    }
+  }, [routePropertyId]);
+
+  const handleOpenOwnerChat = async () => {
+    const thread = await listingDetailController.startChatThread({
+      name: property.owner.name,
+      roleLabel: property.owner.verified ? 'Verified Landlord' : 'Property Owner',
+      propertyTitle: property.title,
+      locality: property.locality,
+      isLandlord: true,
+    });
+    navigation.navigate('chatRoom', { threadId: thread.id });
+  };
 
   const isSaved = savedIds.includes(property.id);
   const isCompared = compareIds.includes(property.id);
@@ -51,7 +88,7 @@ const ListingDetailScreen = ({ navigation, route }: any) => {
       noHorizontalPadding
       rightAction={
         <TouchableOpacity
-          onPress={() => toggleSaved(property.id)}
+          onPress={() => listingDetailController.toggleSaved(property.id)}
           style={[
             styles.iconAction,
             { backgroundColor: currentTheme.background, borderColor: currentTheme.border },
@@ -70,7 +107,7 @@ const ListingDetailScreen = ({ navigation, route }: any) => {
             <CustomButton
               title={isCompared ? 'In Compare' : 'Add to Compare'}
               variant="outline"
-              onPressFunction={() => toggleCompare(property.id)}
+              onPressFunction={() => listingDetailController.toggleCompare(property.id)}
               icon={
                 <MaterialCommunityIcons
                   name={isCompared ? 'check' : 'scale-balance'}
@@ -102,7 +139,7 @@ const ListingDetailScreen = ({ navigation, route }: any) => {
           {property.photos.map((uri, i) => (
             <FastImage
               key={`${uri}-${i}`}
-              source={{ uri }}
+              source={{ uri: resolveMediaUrl(uri) }}
               style={{ width, height: 245 }}
               resizeMode={FastImage.resizeMode.cover}
             />
@@ -125,14 +162,19 @@ const ListingDetailScreen = ({ navigation, route }: any) => {
           ))}
         </View>
 
-        {property.videoWalkthrough ? (
+        {property.videoWalkthrough || propertyVideos.length > 0 ? (
           <TouchableOpacity
-            onPress={() => setVideoModalOpen(true)}
+            onPress={() => {
+              setActiveVideoIndex(0);
+              setVideoModalOpen(true);
+            }}
             style={[styles.walkthroughBtn, { backgroundColor: currentTheme.overlay }]}
           >
             <Feather name="play-circle" size={16} color={currentTheme.white} />
             <Text style={[styles.walkthroughText, { color: currentTheme.white }]}>
-              Video Walkthrough Verified
+              {propertyVideos.length > 0
+                ? `Watch Video${propertyVideos.length > 1 ? `s (${propertyVideos.length})` : ' Tour'}`
+                : 'Video Walkthrough Verified'}
             </Text>
           </TouchableOpacity>
         ) : null}
@@ -185,6 +227,70 @@ const ListingDetailScreen = ({ navigation, route }: any) => {
           <CostBreakdownCard cost={property.cost} />
         </AnimatedEntrance>
 
+        {propertyVideos.length > 0 ? (
+          <AnimatedEntrance index={2} style={{ marginTop: 14 }}>
+            <SectionCard
+              title="VIDEO WALKTHROUGHS"
+              rightLabel={`${propertyVideos.length} MP4 clip${propertyVideos.length > 1 ? 's' : ''}`}
+            >
+              <View style={{ gap: 10 }}>
+                {propertyVideos.map((vidUrl, idx) => {
+                  const thumb = resolveMediaUrl(
+                    property.photos[idx % property.photos.length] || property.photos[0]
+                  );
+                  return (
+                    <TouchableOpacity
+                      key={`${vidUrl}-${idx}`}
+                      activeOpacity={0.85}
+                      onPress={() => {
+                        setActiveVideoIndex(idx);
+                        setVideoModalOpen(true);
+                      }}
+                      style={[
+                        styles.videoCard,
+                        {
+                          backgroundColor: currentTheme.background,
+                          borderColor: currentTheme.border,
+                        },
+                      ]}
+                    >
+                      <View style={styles.videoThumbWrap}>
+                        <FastImage
+                          source={{ uri: thumb }}
+                          style={styles.videoThumb}
+                          resizeMode={FastImage.resizeMode.cover}
+                        />
+                        <View
+                          style={[
+                            styles.videoPlayCircle,
+                            { backgroundColor: currentTheme.overlay },
+                          ]}
+                        >
+                          <Feather name="play" size={15} color={currentTheme.white} />
+                        </View>
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.videoTitle, { color: currentTheme.textPrimary }]}>
+                          {idx === 0
+                            ? 'Room & Common Area Walkthrough'
+                            : `Additional Tour Clip #${idx + 1}`}
+                        </Text>
+                        <Text
+                          style={[styles.videoSub, { color: currentTheme.textSecondary }]}
+                          numberOfLines={1}
+                        >
+                          Verified by {property.owner.name} · Tap to watch
+                        </Text>
+                      </View>
+                      <Feather name="play-circle" size={20} color={currentTheme.primary} />
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </SectionCard>
+          </AnimatedEntrance>
+        ) : null}
+
         <AnimatedEntrance index={3} style={{ marginTop: 14 }}>
           <SectionCard title="AMENITIES & RULES">
             <View style={styles.amenityWrap}>
@@ -220,7 +326,7 @@ const ListingDetailScreen = ({ navigation, route }: any) => {
                 </Text>
               </View>
               <TouchableOpacity
-                onPress={() => navigation.navigate('chatRoom', { threadId: 'chat-1' })}
+                onPress={handleOpenOwnerChat}
                 style={[
                   styles.chatPill,
                   { backgroundColor: currentTheme.primarySoft, borderColor: currentTheme.primary },
@@ -259,170 +365,62 @@ const ListingDetailScreen = ({ navigation, route }: any) => {
         </AnimatedEntrance>
       </View>
 
-      <CustomModalDialog
+      <BottomSheetModal
         visible={videoModalOpen}
         onClose={() => setVideoModalOpen(false)}
-        onConfirm={() => setVideoModalOpen(false)}
-        title="Walkthrough Video Verified"
-        message={`This property passed RentWise's live walkthrough check. Recorded by ${property.owner.name} covering room lighting, washroom hygiene, and building entrance.`}
-        confirmLabel="Done"
-        cancelLabel="Close"
-        icon={<Feather name="video" size={26} color={currentTheme.primary} />}
-      />
+        title="Walkthrough Video Tour"
+        subtitle={`${property.title} · ${property.locality}`}
+      >
+        <TouchableOpacity
+          activeOpacity={0.9}
+          onPress={() => activeVideoUrl && openVideoPlayer(activeVideoUrl)}
+          style={styles.videoHeroPreview}
+        >
+          <FastImage
+            source={{
+              uri: resolveMediaUrl(
+                property.photos[activeVideoIndex % property.photos.length] || property.photos[0]
+              ),
+            }}
+            style={styles.videoThumb}
+            resizeMode={FastImage.resizeMode.cover}
+          />
+          <View style={[styles.videoModalPlayBtn, { backgroundColor: currentTheme.overlay }]}>
+            <Feather name="play" size={24} color={currentTheme.white} />
+          </View>
+        </TouchableOpacity>
+
+        {propertyVideos.length > 1 ? (
+          <View style={styles.videoClipRow}>
+            {propertyVideos.map((_, idx) => (
+              <SelectableChip
+                key={`clip-${idx}`}
+                label={`Clip ${idx + 1}`}
+                selected={idx === activeVideoIndex}
+                onPress={() => setActiveVideoIndex(idx)}
+              />
+            ))}
+          </View>
+        ) : null}
+
+        <Text style={[styles.videoModalNote, { color: currentTheme.textSecondary }]}>
+          {activeVideoUrl
+            ? `Verified walkthrough uploaded by ${property.owner.name} covering room lighting, washroom hygiene, and building entrance.`
+            : `This property passed RentWise's live walkthrough check. Recorded by ${property.owner.name}.`}
+        </Text>
+
+        {activeVideoUrl ? (
+          <CustomButton
+            title="Play Walkthrough Video"
+            onPressFunction={() => openVideoPlayer(activeVideoUrl)}
+            icon={<Feather name="play-circle" size={18} color={currentTheme.white} />}
+          />
+        ) : (
+          <CustomButton title="Done" onPressFunction={() => setVideoModalOpen(false)} />
+        )}
+      </BottomSheetModal>
     </ScreenContainer>
   );
 };
-
-const styles = StyleSheet.create({
-  iconAction: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  galleryWrap: {
-    position: 'relative',
-  },
-  dotsRow: {
-    position: 'absolute',
-    bottom: 12,
-    alignSelf: 'center',
-    flexDirection: 'row',
-    gap: 5,
-  },
-  dot: {
-    height: 6,
-    borderRadius: 3,
-  },
-  walkthroughBtn: {
-    position: 'absolute',
-    bottom: 12,
-    right: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 999,
-  },
-  walkthroughText: {
-    fontFamily: FontFamily.semiBold,
-    fontSize: 12,
-  },
-  body: {
-    paddingHorizontal: 16,
-    paddingTop: 16,
-  },
-  topBadges: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
-    marginBottom: 10,
-  },
-  propTitle: {
-    fontFamily: FontFamily.bold,
-    fontSize: 22,
-  },
-  addressRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginTop: 6,
-  },
-  addressText: {
-    fontFamily: FontFamily.regular,
-    fontSize: 13,
-    flex: 1,
-  },
-  priceRow: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    marginTop: 10,
-    flexWrap: 'wrap',
-    gap: 6,
-  },
-  priceBig: {
-    fontFamily: FontFamily.extraBold,
-    fontSize: 24,
-  },
-  priceUnit: {
-    fontFamily: FontFamily.medium,
-    fontSize: 13,
-  },
-  amenityWrap: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  ruleDivider: {
-    height: 1,
-    marginVertical: 14,
-  },
-  ruleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginBottom: 6,
-  },
-  ruleText: {
-    fontFamily: FontFamily.regular,
-    fontSize: 13,
-  },
-  ownerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  ownerName: {
-    fontFamily: FontFamily.bold,
-    fontSize: 15,
-  },
-  ownerSub: {
-    fontFamily: FontFamily.regular,
-    fontSize: 12,
-    marginTop: 2,
-  },
-  chatPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderRadius: 12,
-    borderWidth: 1,
-  },
-  chatPillText: {
-    fontFamily: FontFamily.semiBold,
-    fontSize: 13,
-  },
-  reviewBox: {
-    paddingBottom: 10,
-    borderBottomWidth: 1,
-  },
-  reviewHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 4,
-  },
-  revAuthor: {
-    fontFamily: FontFamily.semiBold,
-    fontSize: 14,
-  },
-  revMeta: {
-    fontFamily: FontFamily.medium,
-    fontSize: 12,
-  },
-  revBody: {
-    fontFamily: FontFamily.regular,
-    fontSize: 13,
-    lineHeight: 19,
-  },
-  stickyFooter: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-});
 
 export default ListingDetailScreen;

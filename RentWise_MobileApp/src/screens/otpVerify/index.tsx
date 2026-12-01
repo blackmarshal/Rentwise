@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Text, TouchableOpacity, View } from 'react-native';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import CurrentThemeProvider from '../../utils/CurrentThemeProvider';
 import { ThemeColors } from '../../styles/colors';
@@ -10,15 +10,23 @@ import {
   CustomInput,
   ScreenContainer,
 } from '../../components';
+import * as otpVerifyController from './otpVerifyController';
+import styles from './stylesheet';
 
 const OtpVerifyScreen = ({ navigation, route }: any) => {
   const currentTheme: ThemeColors = CurrentThemeProvider();
+
   const phone = route?.params?.phone || '+91 9876543210';
+  const rawPhone = route?.params?.rawPhone || phone.replace(/\D/g, '').slice(-10);
   const nextRoute = route?.params?.nextRoute || 'onboarding';
+  const pendingUser = route?.params?.pendingUser || {};
 
   const [otp, setOtp] = useState('');
+  const [devOtp, setDevOtp] = useState<string | null>(route?.params?.devOtp || null);
   const [secondsLeft, setSecondsLeft] = useState(28);
   const [verifying, setVerifying] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
     if (secondsLeft <= 0) return;
@@ -28,14 +36,38 @@ const OtpVerifyScreen = ({ navigation, route }: any) => {
     return () => clearInterval(timer);
   }, [secondsLeft]);
 
-  const handleVerify = (code?: string) => {
-    const finalOtp = code || otp;
-    if (finalOtp.length < 6) return;
+  const handleVerify = async (code?: string) => {
+    const finalOtp = (code || otp).trim();
+    if (finalOtp.length < 6 || verifying) return;
+    setErrorMsg(null);
     setVerifying(true);
-    setTimeout(() => {
+    try {
+      const res = await otpVerifyController.verifyOtpAndSignIn({
+        ...pendingUser,
+        phone: rawPhone,
+        otp: finalOtp,
+      });
+      navigation.replace(res.isNewUser && nextRoute === 'mainTabs' ? 'onboarding' : nextRoute);
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Verification failed. Please check the OTP and retry.');
+    } finally {
       setVerifying(false);
-      navigation.replace(nextRoute);
-    }, 450);
+    }
+  };
+
+  const handleResend = async () => {
+    if (resending) return;
+    setErrorMsg(null);
+    setResending(true);
+    try {
+      const res = await otpVerifyController.sendOtpCode(rawPhone, 'login');
+      setDevOtp(res.devOtp || null);
+      setSecondsLeft(30);
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Unable to resend OTP.');
+    } finally {
+      setResending(false);
+    }
   };
 
   return (
@@ -47,7 +79,7 @@ const OtpVerifyScreen = ({ navigation, route }: any) => {
         <CustomButton
           title="Verify & Continue"
           isLoading={verifying}
-          disabled={otp.length < 6}
+          disabled={otp.length < 6 || verifying}
           onPressFunction={() => handleVerify()}
         />
       }
@@ -62,7 +94,10 @@ const OtpVerifyScreen = ({ navigation, route }: any) => {
         <Text style={[styles.title, { color: currentTheme.textPrimary }]}>Verify your number</Text>
         <View style={styles.phoneRow}>
           <Text style={[styles.sub, { color: currentTheme.textSecondary }]}>
-            Code sent to <Text style={{ color: currentTheme.textPrimary, fontFamily: FontFamily.semiBold }}>{phone}</Text>
+            Code sent to{' '}
+            <Text style={{ color: currentTheme.textPrimary, fontFamily: FontFamily.semiBold }}>
+              {phone}
+            </Text>
           </Text>
           <TouchableOpacity onPress={() => navigation.goBack()}>
             <Text style={[styles.changeLink, { color: currentTheme.primary }]}>Change number</Text>
@@ -75,7 +110,10 @@ const OtpVerifyScreen = ({ navigation, route }: any) => {
           inputType="OTPInput"
           numberOfInputs={6}
           value={otp}
-          onChange={setOtp}
+          onChange={(val: string) => {
+            setErrorMsg(null);
+            setOtp(val);
+          }}
           onComplete={code => {
             setOtp(code);
             handleVerify(code);
@@ -83,107 +121,57 @@ const OtpVerifyScreen = ({ navigation, route }: any) => {
         />
       </AnimatedEntrance>
 
+      {errorMsg ? (
+        <View style={[styles.errorBanner, { backgroundColor: currentTheme.errorSoft, borderColor: currentTheme.error }]}>
+          <Text style={[styles.errorText, { color: currentTheme.error }]}>{errorMsg}</Text>
+        </View>
+      ) : null}
+
       <AnimatedEntrance index={3} style={styles.resendRow}>
         <Text style={[styles.resendLabel, { color: currentTheme.textSecondary }]}>
-          {secondsLeft > 0 ? `Resend code in 00:${String(secondsLeft).padStart(2, '0')}` : 'Didn’t receive the SMS?'}
+          {secondsLeft > 0
+            ? `Resend code in 00:${String(secondsLeft).padStart(2, '0')}`
+            : 'Didn’t receive the SMS?'}
         </Text>
         {secondsLeft === 0 ? (
-          <TouchableOpacity onPress={() => setSecondsLeft(30)}>
-            <Text style={[styles.resendAction, { color: currentTheme.primary }]}>Resend OTP</Text>
+          <TouchableOpacity disabled={resending} onPress={handleResend}>
+            <Text style={[styles.resendAction, { color: currentTheme.primary }]}>
+              {resending ? 'Sending...' : 'Resend OTP'}
+            </Text>
           </TouchableOpacity>
         ) : null}
       </AnimatedEntrance>
 
-      <AnimatedEntrance index={4}>
-        <TouchableOpacity
-          activeOpacity={0.85}
-          onPress={() => {
-            setOtp('374912');
-            handleVerify('374912');
-          }}
-          style={[
-            styles.autoReadBanner,
-            {
-              backgroundColor: currentTheme.primarySoft,
-              borderColor: currentTheme.primary,
-            },
-          ]}
-        >
-          <MaterialCommunityIcons name="cellphone-message" size={20} color={currentTheme.primary} />
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.autoTitle, { color: currentTheme.textPrimary }]}>
-              Auto-read enabled — OTP fills automatically
-            </Text>
-            <Text style={[styles.autoSub, { color: currentTheme.textSecondary }]}>
-              Tap here to simulate SMS Retriever autofill (374912)
-            </Text>
-          </View>
-        </TouchableOpacity>
-      </AnimatedEntrance>
+      {devOtp ? (
+        <AnimatedEntrance index={4}>
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() => {
+              setOtp(devOtp);
+              handleVerify(devOtp);
+            }}
+            style={[
+              styles.autoReadBanner,
+              {
+                backgroundColor: currentTheme.primarySoft,
+                borderColor: currentTheme.primary,
+              },
+            ]}
+          >
+            <MaterialCommunityIcons name="cellphone-message" size={20} color={currentTheme.primary} />
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.autoTitle, { color: currentTheme.textPrimary }]}>
+                Auto-read ready — tap to fill OTP ({devOtp})
+              </Text>
+              <Text style={[styles.autoSub, { color: currentTheme.textSecondary }]}>
+                Verifies directly against the RentWise auth server
+              </Text>
+            </View>
+          </TouchableOpacity>
+        </AnimatedEntrance>
+      ) : null}
     </ScreenContainer>
   );
 };
-
-const styles = StyleSheet.create({
-  iconBadge: {
-    width: 68,
-    height: 68,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 18,
-  },
-  title: {
-    fontFamily: FontFamily.bold,
-    fontSize: 28,
-  },
-  phoneRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: 8,
-    marginTop: 8,
-  },
-  sub: {
-    fontFamily: FontFamily.regular,
-    fontSize: 15,
-  },
-  changeLink: {
-    fontFamily: FontFamily.semiBold,
-    fontSize: 14,
-  },
-  resendRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginTop: 4,
-    marginBottom: 20,
-  },
-  resendLabel: {
-    fontFamily: FontFamily.regular,
-    fontSize: 14,
-  },
-  resendAction: {
-    fontFamily: FontFamily.bold,
-    fontSize: 14,
-  },
-  autoReadBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    padding: 14,
-    borderRadius: 16,
-    borderWidth: 1,
-  },
-  autoTitle: {
-    fontFamily: FontFamily.semiBold,
-    fontSize: 14,
-  },
-  autoSub: {
-    fontFamily: FontFamily.regular,
-    fontSize: 12,
-    marginTop: 2,
-  },
-});
 
 export default OtpVerifyScreen;

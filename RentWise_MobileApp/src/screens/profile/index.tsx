@@ -1,11 +1,9 @@
-import React from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Text, TouchableOpacity, View } from 'react-native';
 import Feather from 'react-native-vector-icons/Feather';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import CurrentThemeProvider from '../../utils/CurrentThemeProvider';
 import { ThemeColors } from '../../styles/colors';
-import { FontFamily } from '../../styles/fonts';
-import { useAppState } from '../../context/AppStateContext';
 import {
   AnimatedEntrance,
   AnimatedProgressBar,
@@ -16,10 +14,19 @@ import {
   ScreenContainer,
   SectionCard,
 } from '../../components';
+import * as profileController from './profileController';
+import styles from './stylesheet';
 
 const ProfileScreen = ({ navigation }: any) => {
   const currentTheme: ThemeColors = CurrentThemeProvider();
-  const { user, preferences, savedIds, bookings, setActiveTab } = useAppState();
+  const [state, setState] = useState(() => profileController.getProfileState());
+
+  useEffect(() => {
+    setState(profileController.getProfileState());
+    return profileController.subscribeProfileState(setState);
+  }, []);
+
+  const { user, preferences, savedIds, bookings } = state;
 
   const completeness = Math.min(
     1,
@@ -46,7 +53,12 @@ const ProfileScreen = ({ navigation }: any) => {
       <AnimatedEntrance index={0}>
         <SectionCard>
           <View style={styles.identityRow}>
-            <Avatar name={user.name} size={62} verified={user.verified} />
+            <Avatar
+              name={user.name}
+              size={62}
+              verified={user.verified}
+              imageUri={user.profilePhoto}
+            />
             <View style={{ flex: 1 }}>
               <Text style={[styles.name, { color: currentTheme.textPrimary }]}>{user.name}</Text>
               <Text style={[styles.sub, { color: currentTheme.textSecondary }]}>
@@ -84,7 +96,7 @@ const ProfileScreen = ({ navigation }: any) => {
 
       <AnimatedEntrance index={1} style={styles.statsGrid}>
         <TouchableOpacity
-          onPress={() => setActiveTab('Saved')}
+          onPress={() => navigation.navigate('saved')}
           style={[
             styles.statCard,
             { backgroundColor: currentTheme.surface, borderColor: currentTheme.border },
@@ -184,83 +196,5 @@ const ProfileScreen = ({ navigation }: any) => {
     </ScreenContainer>
   );
 };
-
-const styles = StyleSheet.create({
-  iconBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  identityRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-  },
-  name: {
-    fontFamily: FontFamily.bold,
-    fontSize: 18,
-  },
-  sub: {
-    fontFamily: FontFamily.regular,
-    fontSize: 13,
-    marginTop: 2,
-  },
-  compBox: {
-    marginTop: 16,
-  },
-  compHead: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 6,
-  },
-  compLabel: {
-    fontFamily: FontFamily.medium,
-    fontSize: 12,
-  },
-  compPct: {
-    fontFamily: FontFamily.bold,
-    fontSize: 12,
-  },
-  statsGrid: {
-    flexDirection: 'row',
-    gap: 10,
-    marginTop: 14,
-  },
-  statCard: {
-    flex: 1,
-    borderRadius: 16,
-    borderWidth: 1,
-    paddingVertical: 14,
-    alignItems: 'center',
-  },
-  statVal: {
-    fontFamily: FontFamily.extraBold,
-    fontSize: 18,
-  },
-  statLabel: {
-    fontFamily: FontFamily.regular,
-    fontSize: 11,
-    marginTop: 3,
-  },
-  menuItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-  },
-  menuTitle: {
-    fontFamily: FontFamily.semiBold,
-    fontSize: 14,
-  },
-  menuSub: {
-    fontFamily: FontFamily.regular,
-    fontSize: 12,
-    marginTop: 2,
-  },
-});
 
 export default ProfileScreen;

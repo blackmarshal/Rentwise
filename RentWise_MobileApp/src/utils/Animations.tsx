@@ -9,11 +9,13 @@ export const MotionTiming = {
 };
 
 export const useEntranceAnimation = (index = 0, delayOffset = 0, translateDistance = 12) => {
-  const opacity = useRef(new Animated.Value(0)).current;
-  const translateY = useRef(new Animated.Value(translateDistance)).current;
+  const shouldAnimate = index < 5;
+  const opacity = useRef(new Animated.Value(shouldAnimate ? 0 : 1)).current;
+  const translateY = useRef(new Animated.Value(shouldAnimate ? translateDistance : 0)).current;
 
   useEffect(() => {
-    const delay = delayOffset + Math.min(index, 10) * MotionTiming.staggerStep;
+    if (!shouldAnimate) return;
+    const delay = delayOffset + Math.min(index, 4) * MotionTiming.staggerStep;
     Animated.parallel([
       Animated.timing(opacity, {
         toValue: 1,
@@ -30,7 +32,7 @@ export const useEntranceAnimation = (index = 0, delayOffset = 0, translateDistan
         useNativeDriver: true,
       }),
     ]).start();
-  }, [delayOffset, index, opacity, translateY]);
+  }, [delayOffset, index, opacity, shouldAnimate, translateY]);
 
   return { opacity, transform: [{ translateY }] };
 };

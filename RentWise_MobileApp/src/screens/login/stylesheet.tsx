@@ -1,95 +1,71 @@
-import { StyleSheet } from "react-native";
-import { ThemeColors } from "../../styles/colors";
-import { FontFamily } from "../../styles/fonts";
+import { StyleSheet } from 'react-native';
+import { FontFamily } from '../../styles/fonts';
 
-const getStyles = (currentTheme: ThemeColors) => {
-    return StyleSheet.create({
-        container: {
-            flex: 1,
-            backgroundColor: currentTheme.surface,
-            padding: 16,
-            paddingBottom: 0,
-            justifyContent:"space-evenly"
-        },
-        titleContainer: {
-            marginTop: "20%",
-            marginBottom: "10%"
-        },
-        title: {
-            fontSize: 30,
-            color: currentTheme.textPrimary,
-            fontFamily: FontFamily.extraBold
-        },
-        subTitle: {
-            fontSize: 12,
-            color: currentTheme.textSecondary,
-            fontFamily: FontFamily.semiBold
-        },
-        profileContainer: {
-            borderWidth: 1,
-            borderColor: currentTheme.border,
-            flexDirection: "row",
-            borderRadius: 12,
-            height: "13%",
-            padding: 15,
-            justifyContent: "space-between"
-        },
-        imageContainer: {
-            width: "25%",
-            borderRadius: 20,
-            borderWidth: 2,
-            borderColor: currentTheme.primary,
-            borderStyle: 'dashed',
-            backgroundColor: `${currentTheme.primary}15`,
-            justifyContent: "center",
-            alignItems: "center"
-        },
-        imageTextContainer: {
-            width: "70%",
-            justifyContent: "center"
-        },
-        plusBadage: {
-            backgroundColor: currentTheme.primary,
-            height: 24,
-            width: 24,
-            borderRadius: 50,
-            justifyContent: "center",
-            alignItems: "center",
-            position: "absolute",
-            bottom: -10,
-            right: -10
-        },
-        imageTextTitle: {
-            fontSize: 24,
-            color: currentTheme.textPrimary,
-            fontFamily: FontFamily.semiBold
-        },
-        imageTextSubTitle: {
-            fontSize: 12,
-            color: currentTheme.textSecondary,
-            fontFamily: FontFamily.regular
-        },
-        createMyAccountView: {
-            paddingTop: 20,
-            borderTopWidth: 1,
-            borderTopColor: currentTheme.border,
-            backgroundColor: currentTheme.surface,
-            height: "16%"
-        },
-        alreadySignInTextView: {
-            flexDirection: "row",
-            alignSelf: "center",
-            marginTop: 10
-        },
-        alreadySignInText: {
-            color: currentTheme.textPrimary,
-            fontFamily: FontFamily.medium
-        },
-        SignInText: {
-            color: currentTheme.primary,
-            fontFamily: FontFamily.bold
-        },
-    })
-}
+const styles = StyleSheet.create({
+  topBadge: {
+    marginTop: 18,
+    marginBottom: 14,
+  },
+  iconBox: {
+    width: 60,
+    height: 60,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  title: {
+    fontFamily: FontFamily.bold,
+    fontSize: 30,
+  },
+  subTitle: {
+    fontFamily: FontFamily.regular,
+    fontSize: 15,
+    lineHeight: 22,
+    marginTop: 6,
+  },
+  infoNote: {
+    marginTop: 12,
+  },
+  errorBanner: {
+    marginTop: 14,
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  errorText: {
+    fontFamily: FontFamily.medium,
+    fontSize: 13,
+  },
+  dividerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginVertical: 24,
+    gap: 12,
+  },
+  line: {
+    flex: 1,
+    height: 1,
+  },
+  orText: {
+    fontFamily: FontFamily.medium,
+    fontSize: 13,
+  },
+  footer: {
+    gap: 12,
+  },
+  signupRow: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  signupPrompt: {
+    fontFamily: FontFamily.regular,
+    fontSize: 14,
+  },
+  signupLink: {
+    fontFamily: FontFamily.bold,
+    fontSize: 14,
+  },
+});
 
-export default getStyles;
+export default styles;
