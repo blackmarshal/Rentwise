@@ -5,7 +5,7 @@ import {
   getApiBaseUrl,
   initServerUrl,
 } from './Api';
-import { PickedMedia } from '../types';
+import { AppUpdateConfig, PickedMedia } from '../types';
 
 export const ACCESS_TOKEN_KEY = 'access_token';
 export const REFRESH_TOKEN_KEY = 'refresh_token';
@@ -362,4 +362,12 @@ export const tenantApi = {
   remind: (id: string) => unwrap<any>(http.post(`/tenants/${id}/remind`)),
   flag: (id: string, reason?: string) =>
     unwrap<any>(http.post(`/tenants/${id}/flag`, { reason })),
+};
+
+export const appConfigApi = {
+  checkUpdate: (params: {
+    platform: 'android' | 'ios';
+    version: string;
+    buildNumber: number;
+  }) => unwrap<AppUpdateConfig>(http.get('/app-config/check', { params })),
 };

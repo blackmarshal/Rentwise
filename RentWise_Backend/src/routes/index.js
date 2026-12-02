@@ -21,6 +21,7 @@ import reportRouter from "../modules/reports/report.route.js";
 import searchRouter from "../modules/search/search.route.js";
 import verificationRouter from "../modules/verification/verification.route.js";
 import complaintRouter from "../modules/complaints/complaint.route.js";
+import appConfigRouter from "../modules/app-config/appConfig.route.js";
 
 const router = express.Router();
 
@@ -107,5 +108,6 @@ router.use("/reports", reportRouter);
 router.use("/search", searchRouter);
 router.use("/verification", verificationRouter);
 router.use("/complaints", complaintRouter);
+router.use("/app-config", appConfigRouter);
 
 export default router;

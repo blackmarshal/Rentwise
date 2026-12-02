@@ -10,6 +10,7 @@ import { reviewRepo } from "../modules/reviews/review.service.js";
 import { complaintRepo } from "../modules/complaints/complaint.repository.js";
 import { reportRepo } from "../modules/reports/report.service.js";
 import { verificationRepo } from "../modules/verification/verification.service.js";
+import { appConfigRepo } from "../modules/app-config/appConfig.repository.js";
 import { hashPassword } from "../utils/bcrypt.js";
 import { buildBulkSeedData, SAMPLE_PROPERTY_VIDEOS } from "./bulkSeedData.js";
 
@@ -599,6 +600,55 @@ const SEED_TENANTS = [
   },
 ];
 
+const SEED_APP_CONFIGS = [
+  {
+    id: "app-config-android",
+    platform: "android",
+    isActive: true,
+    latestVersion: "1.0.0",
+    latestBuildNumber: 1,
+    minSupportedVersion: "1.0.0",
+    minSupportedBuildNumber: 1,
+    forceUpdate: false,
+    title: "New Update Available",
+    message:
+      "A newer version of RentWise is ready with faster listing search, Rent Score improvements, and bug fixes.",
+    releaseNotes: [
+      "Faster property search & Rent Score insights",
+      "Improved real-time chat & booking reliability",
+      "UI polish and stability fixes",
+    ],
+    updateUrl: "https://play.google.com/store/apps/details?id=com.rentwise_mobileapp",
+    updateButtonLabel: "Update Now",
+    laterButtonLabel: "Later",
+    remindIntervalHours: 24,
+    updatedBy: "seed",
+  },
+  {
+    id: "app-config-ios",
+    platform: "ios",
+    isActive: true,
+    latestVersion: "1.0.0",
+    latestBuildNumber: 1,
+    minSupportedVersion: "1.0.0",
+    minSupportedBuildNumber: 1,
+    forceUpdate: false,
+    title: "New Update Available",
+    message:
+      "A newer version of RentWise is ready with faster listing search, Rent Score improvements, and bug fixes.",
+    releaseNotes: [
+      "Faster property search & Rent Score insights",
+      "Improved real-time chat & booking reliability",
+      "UI polish and stability fixes",
+    ],
+    updateUrl: "https://apps.apple.com/app/rentwise/id000000000",
+    updateButtonLabel: "Update Now",
+    laterButtonLabel: "Later",
+    remindIntervalHours: 24,
+    updatedBy: "seed",
+  },
+];
+
 const seedCollection = async (repo, items) => {
   const existing = await repo.find({}, { limit: 5000 });
   const existingIds = new Set(existing.map((doc) => String(doc.id || doc._id)));
@@ -676,6 +726,7 @@ export const seedDatabase = async () => {
   await seedCollection(reportRepo, bulk.reports);
   await seedCollection(verificationRepo, bulk.verifications);
   await seedCollection(otpRepo, bulk.otps);
+  await seedCollection(appConfigRepo, SEED_APP_CONFIGS);
 
   const existingDemoUser = await userRepo.findOne({
     $or: [

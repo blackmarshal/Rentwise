@@ -14,3 +14,4 @@ export { CustomTabBar } from './CustomTabBar';
 export { FilterSheetModal } from './FilterSheetModal';
 export { MediaSourceModal } from './MediaSourceModal';
 export { NetworkStatusBanner } from './NetworkStatusBanner';
+export { AppUpdateModal, GlobalAppUpdateModal } from './AppUpdateModal';

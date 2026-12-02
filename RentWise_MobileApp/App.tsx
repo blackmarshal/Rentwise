@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { StatusBar, useColorScheme } from 'react-native';
+import { AppState, StatusBar, useColorScheme } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { NavigationContainer } from '@react-navigation/native';
 import { Provider } from 'react-redux';
@@ -8,6 +8,8 @@ import { ThemeContext } from './src/utils/ThemeContext';
 import AppNavigator from './src/navigations/AppNavigator';
 import { navigationRef } from './src/navigations/navigationRef';
 import { store } from './src/redux/store';
+import { GlobalAppUpdateModal } from './src/components/AppUpdateModal';
+import { checkForAppUpdate } from './src/services/appUpdateService';
 
 function App() {
   const systemColorScheme = useColorScheme();
@@ -19,6 +21,18 @@ function App() {
   useEffect(() => {
     setCurrentTheme(isDarkMode ? Colors.darkTheme : Colors.lightTheme);
   }, [systemColorScheme]);
+
+  useEffect(() => {
+    checkForAppUpdate({ forceNetwork: true }).catch(() => {});
+    const sub = AppState.addEventListener('change', nextState => {
+      if (nextState === 'active') {
+        checkForAppUpdate().catch(() => {});
+      }
+    });
+    return () => {
+      sub.remove();
+    };
+  }, []);
 
   return (
     <Provider store={store}>
@@ -32,6 +46,7 @@ function App() {
             />
             <AppNavigator />
           </NavigationContainer>
+          <GlobalAppUpdateModal />
         </ThemeContext.Provider>
       </SafeAreaProvider>
     </Provider>

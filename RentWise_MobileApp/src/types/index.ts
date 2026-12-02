@@ -201,6 +201,28 @@ export interface FilterState {
 
 export type NetworkStatus = 'online' | 'offline' | 'maintenance';
 
+export interface AppUpdateConfig {
+  id?: string;
+  platform: 'android' | 'ios' | 'all';
+  isActive: boolean;
+  currentVersion: string;
+  currentBuildNumber: number;
+  latestVersion: string;
+  latestBuildNumber: number;
+  minSupportedVersion: string;
+  minSupportedBuildNumber: number;
+  updateAvailable: boolean;
+  forceUpdate: boolean;
+  title: string;
+  message: string;
+  releaseNotes: string[];
+  updateUrl: string;
+  updateButtonLabel: string;
+  laterButtonLabel: string;
+  remindIntervalHours: number;
+  updatedAt?: string;
+}
+
 export interface PickedMedia {
   uri: string;
   name: string;

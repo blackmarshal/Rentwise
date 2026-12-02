@@ -25,6 +25,7 @@ import { resetToLoginIfAuthenticatedRoute } from '../navigations/navigationRef';
 import { logoutUser, userData } from '../redux/actions/userActions';
 import { store } from '../redux/store';
 import {
+  AppUpdateConfig,
   BookingRecord,
   ChatThread,
   FilterState,
@@ -63,6 +64,8 @@ export interface AppCacheState {
   activeBooking: BookingRecord | null;
   tenants: TenantRecord[];
   activeTab: MainTabKey;
+  appUpdate: AppUpdateConfig | null;
+  isUpdateModalVisible: boolean;
 }
 
 const createLoggedOutStatePatch = (): Partial<AppCacheState> => ({
@@ -106,6 +109,8 @@ const state: AppCacheState = {
   activeBooking: null,
   tenants: [],
   activeTab: 'Home',
+  appUpdate: null,
+  isUpdateModalVisible: false,
 };
 
 type Listener = (snapshot: AppCacheState) => void;

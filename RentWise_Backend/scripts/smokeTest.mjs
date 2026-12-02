@@ -224,6 +224,77 @@ const run = async () => {
       assert.strictEqual(r.status, 200, `${ep} should return 200`);
     }
 
+    // 15. App Config & Force Update
+    res = await fetch(`${base}/app-config/check?platform=android&version=1.0.0&buildNumber=1`);
+    json = await res.json();
+    assert.strictEqual(res.status, 200);
+    assert.strictEqual(json.data.updateAvailable, false);
+    assert.strictEqual(json.data.forceUpdate, false);
+
+    res = await fetch(`${base}/app-config/android`, {
+      method: "PATCH",
+      headers: authHeaders,
+      body: JSON.stringify({ latestVersion: "1.2.0" }),
+    });
+    assert.strictEqual(res.status, 403, "Non-admin should not update app config");
+
+    res = await fetch(`${base}/app-config`, { headers: adminHeaders });
+    json = await res.json();
+    assert.strictEqual(res.status, 200);
+    assert.ok(Array.isArray(json.data.configs) && json.data.configs.length >= 2);
+
+    res = await fetch(`${base}/app-config/android`, {
+      method: "PATCH",
+      headers: adminHeaders,
+      body: JSON.stringify({
+        latestVersion: "1.2.0",
+        minSupportedVersion: "1.1.0",
+        forceUpdate: false,
+        releaseNotes: ["Faster search", "Improved chat stability"],
+      }),
+    });
+    assert.strictEqual(res.status, 200);
+
+    res = await fetch(`${base}/app-config/check?platform=android&version=1.0.0&buildNumber=1`);
+    json = await res.json();
+    assert.strictEqual(res.status, 200);
+    assert.strictEqual(json.data.updateAvailable, true);
+    assert.strictEqual(json.data.forceUpdate, true);
+
+    res = await fetch(`${base}/app-config/check?platform=android&version=1.1.0&buildNumber=1`);
+    json = await res.json();
+    assert.strictEqual(res.status, 200);
+    assert.strictEqual(json.data.updateAvailable, true);
+    assert.strictEqual(json.data.forceUpdate, false);
+
+    res = await fetch(`${base}/app-config/check?platform=android&version=1.2.0&buildNumber=1`);
+    json = await res.json();
+    assert.strictEqual(res.status, 200);
+    assert.strictEqual(json.data.updateAvailable, false);
+
+    res = await fetch(`${base}/app-config/android`, {
+      method: "PATCH",
+      headers: adminHeaders,
+      body: JSON.stringify({ forceUpdate: true }),
+    });
+    assert.strictEqual(res.status, 200);
+
+    res = await fetch(`${base}/app-config/check?platform=android&version=1.1.0&buildNumber=1`);
+    json = await res.json();
+    assert.strictEqual(res.status, 200);
+    assert.strictEqual(json.data.forceUpdate, true);
+
+    // Restore seeded defaults so localdb stays clean
+    await fetch(`${base}/app-config/android`, {
+      method: "PATCH",
+      headers: adminHeaders,
+      body: JSON.stringify({
+        latestVersion: "1.0.0",
+        minSupportedVersion: "1.0.0",
+        forceUpdate: false,
+      }),
+    });
+
     console.log("ALL BACKEND SMOKE TESTS PASSED!");
   } finally {
     await new Promise((resolve) => server.close(() => resolve()));

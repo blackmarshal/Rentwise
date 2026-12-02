@@ -11,6 +11,12 @@ import {
   verifyProperty,
   verifyUser,
 } from "./admin.controller.js";
+import {
+  getAppConfig,
+  listAppConfigs,
+  patchAppConfig,
+  putAppConfig,
+} from "../app-config/appConfig.controller.js";
 
 const adminRouter = express.Router();
 
@@ -24,5 +30,9 @@ adminRouter.patch("/properties/:id/verify", verifyProperty);
 adminRouter.get("/complaints", getComplaints);
 adminRouter.get("/reports", getReports);
 adminRouter.patch("/reports/:id/resolve", resolveReport);
+adminRouter.get("/app-config", listAppConfigs);
+adminRouter.get("/app-config/:platform", getAppConfig);
+adminRouter.put("/app-config/:platform", putAppConfig);
+adminRouter.patch("/app-config/:platform", patchAppConfig);
 
 export default adminRouter;
