@@ -17,6 +17,8 @@ import {
   retryServerConnection,
   subscribeAppState,
 } from '../../services/appStorage';
+import { checkForAppUpdate } from '../../services/appUpdateService';
+import { APP_BUILD_NUMBER, APP_VERSION } from '../../configs/appVersion';
 import { UserProfile } from '../../types';
 
 export const getSettingsState = () => {
@@ -24,8 +26,17 @@ export const getSettingsState = () => {
   return {
     user: snap.user,
     networkStatus: snap.networkStatus,
+    appUpdate: snap.appUpdate,
   };
 };
+
+export const getInstalledAppVersion = () => ({
+  version: APP_VERSION,
+  buildNumber: APP_BUILD_NUMBER,
+});
+
+export const checkUpdatesManually = () =>
+  checkForAppUpdate({ forceNetwork: true, ignoreDismissal: true });
 
 export const subscribeSettingsState = (
   cb: (next: ReturnType<typeof getSettingsState>) => void

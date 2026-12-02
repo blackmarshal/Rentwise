@@ -28,13 +28,16 @@ const SettingsScreen = ({ navigation }: any) => {
   const [serverInput, setServerInput] = useState(settingsController.getActiveServerUrl());
   const [testingConn, setTestingConn] = useState(false);
   const [connFeedback, setConnFeedback] = useState<string | null>(null);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [updateFeedback, setUpdateFeedback] = useState<string | null>(null);
+  const installedVersion = settingsController.getInstalledAppVersion();
 
   useEffect(() => {
     setState(settingsController.getSettingsState());
     return settingsController.subscribeSettingsState(setState);
   }, []);
 
-  const { user, networkStatus } = state;
+  const { user, networkStatus, appUpdate } = state;
 
   const toggleDarkMode = (enabled: boolean) => {
     setCurrentTheme(enabled ? Colors.darkTheme : Colors.lightTheme);
@@ -53,6 +56,25 @@ const SettingsScreen = ({ navigation }: any) => {
       );
     } finally {
       setTestingConn(false);
+    }
+  };
+
+  const handleCheckForUpdates = async () => {
+    setCheckingUpdate(true);
+    setUpdateFeedback(null);
+    try {
+      const result = await settingsController.checkUpdatesManually();
+      if (!result) {
+        setUpdateFeedback('Unable to check for updates right now. Check your connection.');
+      } else if (result.updateAvailable) {
+        setUpdateFeedback(
+          `Update v${result.latestVersion} is available${result.forceUpdate ? ' (required)' : ''}.`
+        );
+      } else {
+        setUpdateFeedback(`You're up to date on v${installedVersion.version}.`);
+      }
+    } finally {
+      setCheckingUpdate(false);
     }
   };
 
@@ -226,7 +248,38 @@ const SettingsScreen = ({ navigation }: any) => {
         </SectionCard>
       </AnimatedEntrance>
 
-      <AnimatedEntrance index={5} style={{ marginTop: 18 }}>
+      <AnimatedEntrance index={5} style={{ marginTop: 14 }}>
+        <SectionCard
+          title="APP VERSION & UPDATES"
+          rightLabel={`v${installedVersion.version} (${installedVersion.buildNumber})`}
+        >
+          <View style={{ marginBottom: 10 }}>
+            <BadgeTag
+              label={
+                appUpdate?.updateAvailable
+                  ? `Update Available: v${appUpdate.latestVersion}`
+                  : `Installed: v${installedVersion.version}`
+              }
+              tone={appUpdate?.updateAvailable ? 'warning' : 'success'}
+            />
+          </View>
+          {updateFeedback ? (
+            <Text style={[styles.connFeedback, { color: currentTheme.textSecondary, marginBottom: 10 }]}>
+              {updateFeedback}
+            </Text>
+          ) : null}
+          <CustomButton
+            title="Check for Updates"
+            variant="outline"
+            size="sm"
+            isLoading={checkingUpdate}
+            onPressFunction={handleCheckForUpdates}
+            icon={<Feather name="refresh-cw" size={14} color={currentTheme.primary} />}
+          />
+        </SectionCard>
+      </AnimatedEntrance>
+
+      <AnimatedEntrance index={6} style={{ marginTop: 18 }}>
         <CustomButton
           title="Sign Out"
           variant="danger"
