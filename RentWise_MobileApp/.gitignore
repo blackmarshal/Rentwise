@@ -25,6 +25,7 @@ DerivedData
 # Android/IntelliJ
 #
 build/
+android/app/release/
 .idea
 .gradle
 local.properties
@@ -60,7 +61,8 @@ yarn-error.log
 **/Pods/
 /vendor/bundle/
 
-# Temporary files created by Metro to check the health of the file watcher
+# Metro / local env
+.env
 .metro-health-check*
 
 # testing

@@ -3,11 +3,19 @@
   "version": "0.0.1",
   "private": true,
   "scripts": {
-    "android": "node scripts/syncDevNetwork.js && react-native run-android",
+    "env:local": "node scripts/setEnv.js local",
+    "env:prod": "node scripts/setEnv.js production",
+    "android": "node scripts/setEnv.js && node scripts/syncDevNetwork.js && react-native run-android",
+    "android:local": "node scripts/setEnv.js local && node scripts/syncDevNetwork.js && react-native run-android",
+    "android:prod": "node scripts/setEnv.js production && react-native run-android",
+    "apk:local": "node scripts/buildApk.js local release",
+    "apk:prod": "node scripts/buildApk.js production release",
+    "apk:local:debug": "node scripts/buildApk.js local debug",
+    "apk:prod:debug": "node scripts/buildApk.js production debug",
     "ios": "react-native run-ios",
     "lint": "eslint .",
     "reverse": "node scripts/syncDevNetwork.js",
-    "start": "node scripts/syncDevNetwork.js && react-native start",
+    "start": "node scripts/setEnv.js && node scripts/syncDevNetwork.js && react-native start",
     "test": "jest"
   },
   "dependencies": {

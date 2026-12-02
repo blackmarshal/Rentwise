@@ -2,9 +2,12 @@ import React, { useEffect, useState } from 'react';
 import { StatusBar, useColorScheme } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { NavigationContainer } from '@react-navigation/native';
+import { Provider } from 'react-redux';
 import * as Colors from './src/styles/colors';
 import { ThemeContext } from './src/utils/ThemeContext';
 import AppNavigator from './src/navigations/AppNavigator';
+import { navigationRef } from './src/navigations/navigationRef';
+import { store } from './src/redux/store';
 
 function App() {
   const systemColorScheme = useColorScheme();
@@ -18,18 +21,20 @@ function App() {
   }, [systemColorScheme]);
 
   return (
-    <SafeAreaProvider>
-      <ThemeContext.Provider value={{ currentTheme, setCurrentTheme }}>
-        <NavigationContainer>
-          <StatusBar
-            backgroundColor={currentTheme.surface}
-            translucent
-            barStyle={currentTheme.dark ? 'light-content' : 'dark-content'}
-          />
-          <AppNavigator />
-        </NavigationContainer>
-      </ThemeContext.Provider>
-    </SafeAreaProvider>
+    <Provider store={store}>
+      <SafeAreaProvider>
+        <ThemeContext.Provider value={{ currentTheme, setCurrentTheme }}>
+          <NavigationContainer ref={navigationRef}>
+            <StatusBar
+              backgroundColor={currentTheme.surface}
+              translucent
+              barStyle={currentTheme.dark ? 'light-content' : 'dark-content'}
+            />
+            <AppNavigator />
+          </NavigationContainer>
+        </ThemeContext.Provider>
+      </SafeAreaProvider>
+    </Provider>
   );
 }
 

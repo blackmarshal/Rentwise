@@ -3,6 +3,39 @@ apply plugin: "org.jetbrains.kotlin.android"
 apply plugin: "com.facebook.react"
 apply from: file("../../node_modules/react-native-vector-icons/fonts.gradle")
 
+// Resolve active environment ("local" or "production") from Gradle -PAPP_ENV, OS env APP_ENV, or .env
+def resolveAppEnv() {
+    def raw = project.findProperty("APP_ENV") ?: project.findProperty("env") ?: System.getenv("APP_ENV")
+    if (!raw) {
+        def dotEnvFile = file("../../.env")
+        if (dotEnvFile.exists()) {
+            dotEnvFile.eachLine { line ->
+                def trimmed = line.trim()
+                if (!trimmed.startsWith("#") && trimmed.startsWith("APP_ENV=")) {
+                    raw = trimmed.substring("APP_ENV=".length()).trim()
+                }
+            }
+        }
+    }
+    def normalized = (raw ?: "local").toString().trim().toLowerCase()
+    return (normalized == "prod" || normalized == "production") ? "production" : "local"
+}
+
+def activeAppEnv = resolveAppEnv()
+def isProductionEnv = activeAppEnv == "production"
+def resolvedAppName = isProductionEnv ? "RentWise" : "RentWise Local"
+
+// Keep JS envConfig.ts and .env synchronized whenever Gradle builds with -PAPP_ENV or OS APP_ENV
+if (project.hasProperty("APP_ENV") || project.hasProperty("env") || System.getenv("APP_ENV")) {
+    def setEnvScript = file("../../scripts/setEnv.js")
+    if (setEnvScript.exists()) {
+        providers.exec {
+            workingDir = file("../..")
+            commandLine("node", "scripts/setEnv.js", activeAppEnv)
+        }.result.get()
+    }
+}
+
 /**
  * This is the configuration block to customize your React Native Android app.
  * By default you don't need to apply any configuration, just uncomment the lines you need.
@@ -42,7 +75,7 @@ react {
     //
     //   A list of extra flags to pass to the 'bundle' commands.
     //   See https://github.com/react-native-community/cli/blob/main/docs/commands.md#bundle
-    // extraPackagerArgs = []
+    extraPackagerArgs = ["--max-workers", "1"]
 
     /* Hermes Commands */
     //   The hermes compiler command to run. By default it is 'hermesc'
@@ -81,10 +114,20 @@ android {
     namespace "com.rentwise_mobileapp"
     defaultConfig {
         applicationId "com.rentwise_mobileapp"
+        if (!isProductionEnv) {
+            applicationIdSuffix ".local"
+        }
+        resValue "string", "app_name", resolvedAppName
+        buildConfigField "String", "APP_ENV", "\"${activeAppEnv}\""
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
         versionName "1.0"
+        externalNativeBuild {
+            cmake {
+                arguments "-DCMAKE_JOB_POOLS=compile=1;link=1", "-DCMAKE_JOB_POOL_COMPILE=compile", "-DCMAKE_JOB_POOL_LINK=link"
+            }
+        }
     }
     if (System.getProperty("os.name").toLowerCase().contains("windows")) {
         externalNativeBuild {
@@ -113,6 +156,11 @@ android {
             proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"
         }
     }
+    applicationVariants.all { variant ->
+        variant.outputs.all { output ->
+            outputFileName = "RentWise-${activeAppEnv}-${variant.buildType.name}.apk"
+        }
+    }
 }
 
 dependencies {
@@ -137,6 +185,23 @@ if (System.getProperty("os.name").toLowerCase().contains("windows") &&
                     from srcDir
                     into file("${projectDir}/build/outputs/apk/${variantDir}")
                 }
+            }
+        }
+    }
+}
+
+tasks.matching { it.name == "assembleRelease" || it.name == "bundleRelease" }.configureEach { task ->
+    task.doLast {
+        def subPath = task.name == "bundleRelease" ? "outputs/bundle/release" : "outputs/apk/release"
+        def extPattern = task.name == "bundleRelease" ? "*.aab" : "*.apk"
+        def srcDir = new File(layout.buildDirectory.asFile.get(), subPath)
+        def fallbackSrcDir = file("${projectDir}/build/${subPath}")
+        def resolvedSrc = srcDir.exists() ? srcDir : fallbackSrcDir
+        if (resolvedSrc.exists()) {
+            copy {
+                from resolvedSrc
+                include extPattern
+                into file("${projectDir}/release")
             }
         }
     }

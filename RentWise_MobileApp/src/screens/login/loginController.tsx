@@ -1,16 +1,22 @@
-import { authApi, getStoredToken, saveAuthTokens, userApi } from '../../networking/apiClient';
+import { authApi, getStoredToken, userApi } from '../../networking/apiClient';
 import {
+  establishAuthenticatedSession,
   getAppStateSnapshot,
   mapServerUser,
   patchAppState,
-  syncAllServerData,
 } from '../../services/appStorage';
 
-export const getInitialPhone = () => getAppStateSnapshot().user.phone || '';
+export const getInitialPhone = () => {
+  const snap = getAppStateSnapshot();
+  if (!snap.isAuthenticated && snap.user.id === 'user-demo-1') {
+    return '';
+  }
+  return snap.user.phone || '';
+};
 
 export const savePhoneLocally = async (phone: string) => {
   const current = getAppStateSnapshot().user;
-  patchAppState({ user: { ...current, phone } });
+  patchAppState({ user: { ...current, phone } }, false);
   if (await getStoredToken()) {
     try {
       const updated = await userApi.updateProfile({ phone });
@@ -29,15 +35,14 @@ export const sendOtpCode = async (phone: string, purpose: 'login' | 'register' =
 export const signInWithGoogle = async () => {
   const { user } = getAppStateSnapshot();
   const res = await authApi.googleLogin({
-    name: user.name,
-    email: user.email,
-    phone: user.phone,
+    ...(user.name ? { name: user.name } : {}),
+    ...(user.email ? { email: user.email } : {}),
+    ...(user.phone ? { phone: user.phone } : {}),
   });
-  await saveAuthTokens(res.token, res.refreshToken);
-  patchAppState({
-    isAuthenticated: true,
-    user: mapServerUser(res.user, user),
+  await establishAuthenticatedSession({
+    user: res.user,
+    token: res.token,
+    refreshToken: res.refreshToken,
   });
-  await syncAllServerData();
   return res;
 };

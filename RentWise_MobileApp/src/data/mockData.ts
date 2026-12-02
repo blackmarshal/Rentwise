@@ -55,6 +55,33 @@ export const INITIAL_FILTERS: FilterState = {
   moveInReadiness: 'Any',
 };
 
+export const GUEST_USER: UserProfile = {
+  id: 'user-demo-1',
+  name: '',
+  phone: '',
+  email: '',
+  age: '24',
+  gender: 'Male',
+  role: 'Tenant',
+  city: 'Pune',
+  profession: '',
+  bio: '',
+  profilePhoto: '',
+  verified: false,
+  reputationScore: 0,
+  roommateVisible: true,
+  roommateVerifiedOnly: true,
+  landlordMode: false,
+  language: 'English',
+  notificationsEnabled: {
+    priceDrops: true,
+    newListings: true,
+    bookings: true,
+    messages: true,
+    roommates: true,
+  },
+};
+
 export const INITIAL_USER: UserProfile = {
   name: 'Aarav Kulkarni',
   phone: '9876543210',

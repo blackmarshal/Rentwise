@@ -1,6 +1,5 @@
 import {
   authApi,
-  clearAuthTokens,
   getStoredToken,
   userApi,
 } from '../../networking/apiClient';
@@ -11,6 +10,7 @@ import {
   setCustomServerUrl,
 } from '../../networking/Api';
 import {
+  clearAuthenticatedSession,
   getAppStateSnapshot,
   mapServerUser,
   patchAppState,
@@ -60,11 +60,5 @@ export const testAndSaveServerUrl = async (serverInput: string): Promise<string>
 };
 
 export const signOut = async () => {
-  await clearAuthTokens();
-  patchAppState({
-    isAuthenticated: false,
-    activeBooking: null,
-    bookings: [],
-    activeTab: 'Home',
-  });
+  await clearAuthenticatedSession({ redirectToLogin: false });
 };

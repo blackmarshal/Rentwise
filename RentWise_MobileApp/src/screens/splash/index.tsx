@@ -57,7 +57,7 @@ const SplashScreen = ({ navigation }: any) => {
   useEffect(() => {
     let active = true;
     splashController
-      .bootstrapSession()
+      .checkLogin()
       .then(res => {
         if (!active) return;
         setIsAuthenticated(res.isAuthenticated);
@@ -74,7 +74,10 @@ const SplashScreen = ({ navigation }: any) => {
   useEffect(() => {
     if (!isBootstrapping && isAuthenticated) {
       const timer = setTimeout(() => {
-        navigation.replace('mainTabs');
+        navigation.reset({
+          index: 0,
+          routes: [{ name: 'mainTabs' }],
+        });
       }, 650);
       return () => clearTimeout(timer);
     }
@@ -85,7 +88,10 @@ const SplashScreen = ({ navigation }: any) => {
     setGoogleLoading(true);
     try {
       await splashController.signInWithGoogle();
-      navigation.replace('onboarding');
+      navigation.reset({
+        index: 0,
+        routes: [{ name: 'onboarding' }],
+      });
     } catch (err: any) {
       setErrorMsg(err?.message || 'Unable to sign in right now. You can continue offline or retry.');
     } finally {
@@ -153,24 +159,26 @@ const SplashScreen = ({ navigation }: any) => {
         </View>
       ) : null}
 
-      <Animated.View style={[styles.footer, { opacity: contentOpacity }]}>
-        <CustomButton
-          title="Get Started Free"
-          onPressFunction={() => navigation.replace('register')}
-        />
-        <CustomButton
-          title="Sign In with Phone OTP"
-          variant="secondary"
-          onPressFunction={() => navigation.replace('login')}
-        />
-        <CustomButton
-          title="Continue With Google"
-          variant="outline"
-          isLoading={googleLoading}
-          onPressFunction={handleGoogle}
-          icon={<Fontisto name="google" color={currentTheme.primary} size={18} />}
-        />
-      </Animated.View>
+      {!isBootstrapping && !isAuthenticated ? (
+        <Animated.View style={[styles.footer, { opacity: contentOpacity }]}>
+          <CustomButton
+            title="Get Started Free"
+            onPressFunction={() => navigation.replace('register')}
+          />
+          <CustomButton
+            title="Sign In with Phone OTP"
+            variant="secondary"
+            onPressFunction={() => navigation.replace('login')}
+          />
+          <CustomButton
+            title="Continue With Google"
+            variant="outline"
+            isLoading={googleLoading}
+            onPressFunction={handleGoogle}
+            icon={<Fontisto name="google" color={currentTheme.primary} size={18} />}
+          />
+        </Animated.View>
+      ) : null}
     </View>
   );
 };

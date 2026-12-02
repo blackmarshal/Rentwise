@@ -1,17 +1,18 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { NativeModules, Platform } from 'react-native';
 import { DEV_LAN_HOSTS } from './devHostConfig';
+import { APP_ENV, ENV_API_URL } from './envConfig';
 
-export const SERVER_URL_STORAGE_KEY = '@rentwise_server_url';
+export const SERVER_URL_STORAGE_KEY = `@rentwise_server_url_${APP_ENV}`;
 
 export const PRODUCTION_SERVER_URL = 'https://rentwise-backend-aem4.onrender.com';
 
 export const DEFAULT_SERVER_URL =
-  typeof __DEV__ !== 'undefined' && __DEV__
-    ? Platform.OS === 'android'
-      ? 'http://10.0.2.2:5000'
-      : 'http://localhost:5000'
-    : PRODUCTION_SERVER_URL;
+  APP_ENV === 'production'
+    ? ENV_API_URL || PRODUCTION_SERVER_URL
+    : Platform.OS === 'android'
+    ? ENV_API_URL || 'http://10.0.2.2:5000'
+    : 'http://localhost:5000';
 
 let activeServerUrl = DEFAULT_SERVER_URL;
 let initPromise: Promise<string> | null = null;
@@ -45,9 +46,8 @@ export const getCandidateServerUrls = async (): Promise<string[]> => {
     // ignore storage read error
   }
 
-  const isDev = typeof __DEV__ !== 'undefined' && __DEV__;
-  if (!isDev) {
-    candidates.push(PRODUCTION_SERVER_URL);
+  if (APP_ENV === 'production') {
+    candidates.push(ENV_API_URL || PRODUCTION_SERVER_URL);
     return Array.from(new Set(candidates.map(normalizeServerUrl).filter(Boolean)));
   }
 
@@ -59,20 +59,19 @@ export const getCandidateServerUrls = async (): Promise<string[]> => {
   const lanCandidates = DEV_LAN_HOSTS.map(host => `http://${host}:5000`);
 
   if (Platform.OS === 'android') {
-    // Prefer localhost/127.0.0.1 (adb reverse), then dev machine LAN IP (Wi-Fi), then emulator 10.0.2.2, then deployed production URL
+    // Prefer localhost/127.0.0.1 (adb reverse), then dev machine LAN IP (Wi-Fi), then emulator 10.0.2.2
     candidates.push(
       'http://127.0.0.1:5000',
       'http://localhost:5000',
       ...lanCandidates,
-      'http://10.0.2.2:5000',
-      PRODUCTION_SERVER_URL
+      ENV_API_URL || 'http://10.0.2.2:5000',
+      'http://10.0.2.2:5000'
     );
   } else {
     candidates.push(
       'http://localhost:5000',
       'http://127.0.0.1:5000',
-      ...lanCandidates,
-      PRODUCTION_SERVER_URL
+      ...lanCandidates
     );
   }
 
