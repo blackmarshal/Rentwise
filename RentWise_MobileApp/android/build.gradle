@@ -19,3 +19,25 @@ buildscript {
 }
 
 apply plugin: "com.facebook.react.rootproject"
+
+if (System.getProperty("os.name").toLowerCase().contains("windows")) {
+    def tmpRoot = System.getProperty("java.io.tmpdir")
+    subprojects { subproj ->
+        subproj.plugins.withId("com.android.library") {
+            subproj.android {
+                defaultConfig {
+                    externalNativeBuild {
+                        cmake {
+                            arguments "-DCMAKE_JOB_POOLS=compile=1;link=1", "-DCMAKE_JOB_POOL_COMPILE=compile", "-DCMAKE_JOB_POOL_LINK=link"
+                        }
+                    }
+                }
+                externalNativeBuild {
+                    cmake {
+                        buildStagingDirectory file("${tmpRoot}/rentwise-cxx-sub/${subproj.name}")
+                    }
+                }
+            }
+        }
+    }
+}

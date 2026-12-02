@@ -23,7 +23,12 @@ const AllSetScreen = ({ navigation }: any) => {
         title="You're in!"
         description={`${matchCount} verified listings match your preferences in ${preferences.targetArea}`}
         primaryActionLabel="Explore listings"
-        onPrimaryAction={() => navigation.replace('mainTabs')}
+        onPrimaryAction={() =>
+          navigation.reset({
+            index: 0,
+            routes: [{ name: 'mainTabs' }],
+          })
+        }
         secondaryActionLabel="Complete my profile"
         onSecondaryAction={() => navigation.replace('editProfile')}
       >

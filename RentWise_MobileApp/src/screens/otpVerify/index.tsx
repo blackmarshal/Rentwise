@@ -47,7 +47,11 @@ const OtpVerifyScreen = ({ navigation, route }: any) => {
         phone: rawPhone,
         otp: finalOtp,
       });
-      navigation.replace(res.isNewUser && nextRoute === 'mainTabs' ? 'onboarding' : nextRoute);
+      const targetRoute = res.isNewUser && nextRoute === 'mainTabs' ? 'onboarding' : nextRoute;
+      navigation.reset({
+        index: 0,
+        routes: [{ name: targetRoute }],
+      });
     } catch (err: any) {
       setErrorMsg(err?.message || 'Verification failed. Please check the OTP and retry.');
     } finally {

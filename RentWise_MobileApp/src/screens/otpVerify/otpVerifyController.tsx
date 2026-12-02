@@ -1,19 +1,13 @@
-import { authApi, saveAuthTokens } from '../../networking/apiClient';
-import {
-  getAppStateSnapshot,
-  mapServerUser,
-  patchAppState,
-  syncAllServerData,
-} from '../../services/appStorage';
+import { authApi } from '../../networking/apiClient';
+import { establishAuthenticatedSession } from '../../services/appStorage';
 
 export const verifyOtpAndSignIn = async (payload: Record<string, any>) => {
   const res = await authApi.verifyOtp(payload);
-  await saveAuthTokens(res.token, res.refreshToken);
-  patchAppState({
-    isAuthenticated: true,
-    user: mapServerUser(res.user, getAppStateSnapshot().user),
+  await establishAuthenticatedSession({
+    user: res.user,
+    token: res.token,
+    refreshToken: res.refreshToken,
   });
-  await syncAllServerData();
   return { isNewUser: Boolean(res.isNewUser) };
 };
 

@@ -1,10 +1,8 @@
-import { authApi, saveAuthTokens } from '../../networking/apiClient';
+import { authApi } from '../../networking/apiClient';
 import {
   bootstrapAppStorage,
+  establishAuthenticatedSession,
   getAppStateSnapshot,
-  mapServerUser,
-  patchAppState,
-  syncAllServerData,
 } from '../../services/appStorage';
 
 export const bootstrapSession = async () => {
@@ -15,18 +13,19 @@ export const bootstrapSession = async () => {
   };
 };
 
+export const checkLogin = bootstrapSession;
+
 export const signInWithGoogle = async () => {
   const { user } = getAppStateSnapshot();
   const res = await authApi.googleLogin({
-    name: user.name,
-    email: user.email,
-    phone: user.phone,
+    ...(user.name ? { name: user.name } : {}),
+    ...(user.email ? { email: user.email } : {}),
+    ...(user.phone ? { phone: user.phone } : {}),
   });
-  await saveAuthTokens(res.token, res.refreshToken);
-  patchAppState({
-    isAuthenticated: true,
-    user: mapServerUser(res.user, user),
+  await establishAuthenticatedSession({
+    user: res.user,
+    token: res.token,
+    refreshToken: res.refreshToken,
   });
-  await syncAllServerData();
   return res;
 };

@@ -1,11 +1,18 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { NativeModules, Platform } from 'react-native';
 import { DEV_LAN_HOSTS } from './devHostConfig';
+import { APP_ENV, ENV_API_URL } from './envConfig';
 
-export const SERVER_URL_STORAGE_KEY = '@rentwise_server_url';
+export const SERVER_URL_STORAGE_KEY = `@rentwise_server_url_${APP_ENV}`;
+
+export const PRODUCTION_SERVER_URL = 'https://rentwise-backend-aem4.onrender.com';
 
 export const DEFAULT_SERVER_URL =
-  Platform.OS === 'android' ? 'http://10.0.2.2:5000' : 'http://localhost:5000';
+  APP_ENV === 'production'
+    ? ENV_API_URL || PRODUCTION_SERVER_URL
+    : Platform.OS === 'android'
+    ? ENV_API_URL || 'http://10.0.2.2:5000'
+    : 'http://localhost:5000';
 
 let activeServerUrl = DEFAULT_SERVER_URL;
 let initPromise: Promise<string> | null = null;
@@ -39,6 +46,11 @@ export const getCandidateServerUrls = async (): Promise<string[]> => {
     // ignore storage read error
   }
 
+  if (APP_ENV === 'production') {
+    candidates.push(ENV_API_URL || PRODUCTION_SERVER_URL);
+    return Array.from(new Set(candidates.map(normalizeServerUrl).filter(Boolean)));
+  }
+
   const metroCandidate = getMetroServerCandidate();
   if (metroCandidate) {
     candidates.push(metroCandidate);
@@ -52,10 +64,15 @@ export const getCandidateServerUrls = async (): Promise<string[]> => {
       'http://127.0.0.1:5000',
       'http://localhost:5000',
       ...lanCandidates,
+      ENV_API_URL || 'http://10.0.2.2:5000',
       'http://10.0.2.2:5000'
     );
   } else {
-    candidates.push('http://localhost:5000', 'http://127.0.0.1:5000', ...lanCandidates);
+    candidates.push(
+      'http://localhost:5000',
+      'http://127.0.0.1:5000',
+      ...lanCandidates
+    );
   }
 
   return Array.from(new Set(candidates.map(normalizeServerUrl).filter(Boolean)));

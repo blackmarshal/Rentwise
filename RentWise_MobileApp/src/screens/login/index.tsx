@@ -49,7 +49,10 @@ const LoginScreen = ({ navigation }: any) => {
     setGoogleLoading(true);
     try {
       await loginController.signInWithGoogle();
-      navigation.replace('mainTabs');
+      navigation.reset({
+        index: 0,
+        routes: [{ name: 'mainTabs' }],
+      });
     } catch (err: any) {
       setErrorMsg(err?.message || 'Google sign-in failed. Please retry.');
     } finally {
